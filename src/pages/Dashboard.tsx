@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Card, Skeleton, StatCard, StatusBadge } from '../components/ui';
+import { Card, EmptyState, Skeleton, Sparkline, StatCard, StatusBadge } from '../components/ui';
 import { Business } from '../lib/types';
 import { ReconsiderDecisions } from '../components/ReconsiderDecisions';
 import { AnalyticsSummary } from '../components/AnalyticsSummary';
@@ -104,47 +104,37 @@ export default function Dashboard({ supabase, onOpenBusiness, onGo }: { supabase
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="font-display font-semibold text-lg mb-3">Platform overview</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <StatCard label="Total businesses" value={totalBusinesses} />
-          <StatCard label="Active" value={counts.businessesByStatus.active ?? 0} />
-          <StatCard label="New (7 days)" value={counts.newBusinesses7d} />
-          <StatCard label="Activation required" value={counts.businessesByStatus.pending_activation ?? 0} />
-          <StatCard label="Paused" value={counts.businessesByStatus.paused ?? 0} />
-          <StatCard label="Suspended" value={counts.businessesByStatus.suspended ?? 0} />
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div><h1>Platform</h1><p className="text-sm text-slate-400">{new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+        <div role="group" aria-label="Period" className="flex gap-1.5">
+          {([7, 30, 90] as const).map((d) => (
+            <button key={d} onClick={() => setDays(d)} aria-pressed={days === d} className={`text-sm px-3.5 min-h-[40px] rounded-card border ${days === d ? 'bg-field-600 border-field-600 text-white' : 'border-slate-700 text-slate-300 hover:bg-slate-800'}`}>{d} days</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid-page">
+        <section className="card p-5 span-hero" aria-label="Sales processed">
+          <div className="eyebrow">Sales processed · last {days} days</div>
+          <div className="flex items-end justify-between gap-4 mt-3">
+            <div className="metric metric-xl">{perDay ? perDay.reduce((t, r) => t + r.sales_amount, 0).toLocaleString() : '…'}</div>
+            {perDay && <Sparkline points={perDay.map((r) => r.sales_amount)} label={`Daily sales over the last ${days} days`} />}
+          </div>
+          <p className="text-sm text-slate-400 mt-3">{perDay ? `${perDay.reduce((t, r) => t + r.transactions, 0).toLocaleString()} transactions across ${perDay[perDay.length - 1]?.active_businesses ?? 0} shops trading today.` : 'Loading…'} Mixed currencies, so treat it as a rough total.</p>
+        </section>
+        <div className="span-side grid grid-cols-2 gap-4 content-start">
+          <StatCard label="Active shops" value={counts.businessesByStatus.active ?? 0} hint={`of ${totalBusinesses} total`} />
+          <StatCard label="New this week" value={counts.newBusinesses7d} hint="signed up, last 7 days" />
+          <StatCard label="Awaiting activation" value={counts.businessesByStatus.pending_activation ?? 0} hint={`${counts.pendingOwnerRequests} owner requests`} />
+          <StatCard label="Used this week" value={counts.activeWeek} hint={`${counts.activeToday} today`} />
         </div>
       </div>
 
       <AnalyticsSummary supabase={supabase} onGo={onGo ? () => onGo('analytics') : undefined} />
 
       <div>
-        <h2 className="font-display font-semibold text-lg mb-3">Activity</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <StatCard label="Active today" value={counts.activeToday} />
-          <StatCard label="Active this week" value={counts.activeWeek} />
-          <StatCard label="Active this month" value={counts.activeMonth} />
-        </div>
-      </div>
-
-      <div>
-        <h2 className="font-display font-semibold text-lg mb-3">Platform sales</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <StatCard label="Total sales processed" value={counts.totalSalesAmount.toLocaleString()} />
-          <StatCard label="Total transactions" value={counts.totalTransactions} />
-          <StatCard label="Sales today" value={counts.salesTodayAmount.toLocaleString()} />
-        </div>
-        <p className="text-[11px] text-slate-500 mt-1.5">Sums across every business, in each business's own currency — treat as an order-of-magnitude figure, not a single reconciled total.</p>
-      </div>
-
-      <div>
         <div className="flex items-center justify-between mb-3 gap-3">
-          <h2 className="font-display font-semibold text-lg">Shop performance</h2>
-          <div role="group" aria-label="Period" className="flex gap-1">
-            {([7, 30, 90] as const).map((d) => (
-              <button key={d} onClick={() => setDays(d)} aria-pressed={days === d} className={`text-xs px-3 min-h-[32px] rounded-full ${days === d ? 'bg-field-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{d}d</button>
-            ))}
-          </div>
+          <h2>Shop performance · last {days} days</h2>
         </div>
         {insightError && <p role="alert" className="text-sm text-rust-600">Couldn't load performance figures. Check your connection and try again.</p>}
         {!insightError && (!perDay || !topShops) && <Skeleton rows={3} />}
@@ -159,7 +149,7 @@ export default function Dashboard({ supabase, onOpenBusiness, onGo }: { supabase
                 <>
                   <div className="flex items-end gap-[2px] h-28" role="img" aria-label="Bar chart of transactions per day">
                     {(() => { const max = Math.max(...perDay.map((r) => r.transactions), 1); return perDay.map((r) => (
-                      <div key={r.day} className="flex-1 min-w-0 bg-gradient-to-t from-teal-700 to-teal-400 opacity-90 hover:opacity-100 rounded-t" style={{ height: `${Math.max((r.transactions / max) * 100, r.transactions ? 4 : 1)}%` }}
+                      <div key={r.day} className="flex-1 min-w-0 bg-field-600 hover:bg-field-700 rounded-t-sm" style={{ height: `${Math.max((r.transactions / max) * 100, r.transactions ? 4 : 1)}%` }}
                         title={`${new Date(r.day).toLocaleDateString()}: ${r.transactions} transactions · ${r.sales_amount.toLocaleString()} sold · ${r.active_businesses} shops trading`} />
                     )); })()}
                   </div>
@@ -202,23 +192,18 @@ export default function Dashboard({ supabase, onOpenBusiness, onGo }: { supabase
 
       <ReconsiderDecisions supabase={supabase} />
 
-      <div>
-        <h2 className="font-display font-semibold text-lg mb-3">System</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <StatCard label="Total branches" value={counts.totalBranches} />
-          <StatCard label="Total owners" value={counts.totalOwners} />
-          <StatCard label="Total employees" value={counts.totalEmployees} />
-          <StatCard label="Total users" value={counts.totalUsers} />
-          <StatCard label="Active users" value={counts.activeUsers} />
-          <StatCard label="Pending owner requests" value={counts.pendingOwnerRequests} />
-          <StatCard label="Unpublished releases" value={counts.pendingReleases} />
-        </div>
-      </div>
+      <section aria-label="System">
+        <h2 className="mb-3">System</h2>
+        <dl className="card divide-y divide-slate-700">
+          {([['Branches', counts.totalBranches], ['Owners', counts.totalOwners], ['Employees', counts.totalEmployees], ['Active users', `${counts.activeUsers} of ${counts.totalUsers}`], ['Used this month', counts.activeMonth], ['Transactions, all time', counts.totalTransactions.toLocaleString()], ['Sales today', counts.salesTodayAmount.toLocaleString()], ['Unpublished releases', counts.pendingReleases]] as [string, string | number][]).map(([k, v]) => (
+            <div key={k} className="flex items-center justify-between gap-3 px-4 py-3 text-sm"><dt className="text-slate-400">{k}</dt><dd className="font-medium tnum">{v}</dd></div>))}
+        </dl>
+      </section>
 
       <div>
-        <h2 className="font-display font-semibold text-lg mb-3">Recently registered</h2>
+        <h2 className="mb-3">Recently registered</h2>
         <div className="space-y-2">
-          {recent.length === 0 && <p className="text-sm text-slate-400">No businesses yet.</p>}
+          {recent.length === 0 && <EmptyState title="No businesses yet" message="New sign-ups appear here as soon as they register." />}
           {recent.map((b) => (
             <Card key={b.id} className="flex items-center justify-between gap-3 cursor-pointer hover:border-field-600" >
               <button onClick={() => onOpenBusiness(b.id)} className="min-w-0 text-left flex-1">

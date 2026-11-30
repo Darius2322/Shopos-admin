@@ -3,12 +3,12 @@ import { BrandMark } from './BrandMark';
 export const SLOGAN = 'Run Your Business Smarter.';
 
 /** "Shop" follows the theme's text colour (navy in Light, white in Dark) and "OS" carries the brand
- * blue→green gradient, matching the supplied wordmark on both themes. */
+ * flat brand green, matching the supplied wordmark on both themes. */
 export function Wordmark({ className = 'text-xl' }: { className?: string }) {
   return (
     <span className={`font-display font-bold tracking-tight leading-none ${className}`} aria-label="ShopOS">
       <span className="text-ink">Shop</span>
-      <span className="bg-clip-text text-transparent" style={{ backgroundImage: 'linear-gradient(90deg, #0ea5e9 0%, #10d9a0 100%)' }}>OS</span>
+      <span className="text-field-600">OS</span>
     </span>
   );
 }

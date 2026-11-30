@@ -118,3 +118,73 @@ main .divide-y:not([data-dense] *) > .py-2 { padding-block: .8rem; }
 main .divide-y:not([data-dense] *) > .py-2\.5, main .divide-y:not([data-dense] *) > .py-3 { padding-block: 1rem; }
 main .grid:not([data-dense] *).gap-2 { gap: .8rem; }
 @media (min-width: 768px) { main .space-y-4:not([data-dense] *) > :not([hidden]) ~ :not([hidden]) { margin-top: 1.85rem; } }
+
+/* =====================================================================
+   ShopOS design system (Nov 30). One accent, hairline borders, one radius
+   scale, one type scale, one icon weight. Shadow only on what opens over
+   the page (menus, sheets, dialogs). Used by the app, booking and admin.
+   Tokens:  radius 6 / 10 / 14   space 4 8 12 16 24 32 48   type 12 14 16 20 24 32
+   ===================================================================== */
+:root { --r-sm: 6px; --r-md: 10px; --r-lg: 14px; }
+html { font-size: 16px; }
+body { font-variant-numeric: tabular-nums; letter-spacing: -0.003em; }
+h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; }
+h2 { font-size: 1.125rem; line-height: 1.3; font-weight: 600; letter-spacing: -0.01em; }
+h3 { font-size: .9375rem; line-height: 1.35; font-weight: 600; }
+.text-xs { font-size: .8125rem; line-height: 1.35; }
+.text-\[11px\], .text-\[10px\] { font-size: .75rem; }
+@media (min-width: 768px) { h1 { font-size: 1.75rem; } }
+
+/* Corners: nothing rounder than 14px except pills and avatars. Smaller parts get tighter corners. */
+.rounded-lg { border-radius: var(--r-md); }
+.rounded-xl { border-radius: var(--r-md); }
+.rounded-2xl, .rounded-3xl { border-radius: var(--r-lg); }
+.rounded-md { border-radius: var(--r-sm); }
+.badge, [class*="rounded-full"][class*="text-[1"], [class*="rounded-full"][class*="text-xs"]:not(button):not(a) { border-radius: 999px; }
+
+/* Shadows: removed from everything that sits on the page. Overlays keep theirs (shadow-lg and up). */
+.shadow, .shadow-sm, .shadow-md { box-shadow: none; }
+
+/* Icons: one stroke width. */
+svg.lucide { stroke-width: 1.75; }
+
+/* Buttons and inputs: one height, one radius, one focus ring. */
+.btn-primary, .btn-secondary, .btn-danger { border-radius: var(--r-md); font-weight: 600; letter-spacing: 0; box-shadow: none; }
+.btn-primary { background-image: none; }
+.btn-secondary { background: transparent; border-color: var(--color-slate-700); }
+.input { border-radius: var(--r-md); }
+:focus-visible { outline: 2px solid var(--color-field-600); outline-offset: 2px; }
+html.light .btn-primary { background: #1f6f47; color: #fff; }
+.input { font-size: 1rem; }
+button, a, [role="button"], select, summary { touch-action: manipulation; }
+
+/* No decorative motion or colour washes. */
+.so-aurora { background: none !important; animation: none !important; }
+.so-orb { display: none !important; }
+.auth-sheen::after, .auth-glow, .auth-glow-soft, .auth-float, .auth-float-b { display: none !important; }
+
+/* Numbers: aligned digits everywhere money or counts appear. */
+.tnum, td, th, [data-num] { font-variant-numeric: tabular-nums lining-nums; }
+.metric { font-family: var(--font-display, inherit); font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.metric-xl { font-size: clamp(2rem, 6vw, 2.75rem); }
+.metric-md { font-size: 1.25rem; }
+.eyebrow { font-size: .75rem; line-height: 1; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--color-slate-500); }
+
+/* UI states (see components/ui/States.tsx). */
+.state { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .5rem; padding: 2.5rem 1.5rem; border: 1px dashed var(--color-slate-700); border-radius: var(--r-lg); }
+.state-title { font-weight: 600; }
+.state-body { font-size: .875rem; color: var(--color-slate-500); max-width: 34ch; }
+.state-icon { width: 2.5rem; height: 2.5rem; border-radius: var(--r-md); display: flex; align-items: center; justify-content: center; background: var(--color-slate-800); color: var(--color-slate-300); }
+.state-error { border-style: solid; border-color: rgba(224,101,74,.5); background: rgba(224,101,74,.12); }
+.state-error .state-icon { background: transparent; color: var(--color-rust-600); }
+.state-success .state-icon { background: rgba(47,143,96,.16); color: var(--color-field-700); }
+
+/* Layout grid: 4-column phone, 8-column tablet, 12-column desktop, same gutter everywhere. */
+.grid-page { display: grid; gap: 1rem; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 640px) { .grid-page { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .grid-page { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1.5rem; } }
+.grid-page > .span-all, .grid-page > .span-side { grid-column: 1 / -1; }
+.grid-page > .span-hero { grid-column: 1 / -1; }
+@media (min-width: 1024px) { .grid-page > .span-hero { grid-column: span 6; } .grid-page > .span-side { grid-column: span 6; } }
+.grid-page > .span-third { grid-column: span 4; }
+@media (max-width: 639px) { .grid-page > .span-third { grid-column: span 2; } .grid-page > .span-third:last-child:nth-child(odd) { grid-column: 1 / -1; } }
