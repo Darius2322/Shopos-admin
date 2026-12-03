@@ -75,6 +75,17 @@ const GROUPS: Group[] = [
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
 const label = (t: Tab) => TABS.find(([k]) => k === t)![1];
+/** Where a page sits in the menu: the groups above it and its own name, for the title at the top of the page. */
+export function pathFor(t: Tab): { crumbs: string[]; title: string } | null {
+  const walk = (g: Group, trail: string[]): string[] | null => {
+    for (const n of g.tabs) {
+      if (isGroup(n)) { const r = walk(n, [...trail, n.label]); if (r) return r; } else if (n === t) return trail;
+    }
+    return null;
+  };
+  for (const g of GROUPS) { const r = walk(g, [g.label]); if (r) return { crumbs: r, title: TABS.find(([k]) => k === t)?.[1] ?? '' }; }
+  return null;
+}
 const iconOf = (t: Tab) => TABS.find(([k]) => k === t)![2];
 
 function NavList({ tab, onSelect, badges }: { tab: Tab; onSelect: (tab: Tab) => void; badges: Badges }) {

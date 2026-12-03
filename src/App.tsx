@@ -21,7 +21,7 @@ import BookingInsights from './pages/BookingInsights';
 import DatabasePage from './pages/Database';
 import SoftDelete from './pages/SoftDelete';
 import { useBadges, markTabSeen } from './lib/badges';
-import Sidebar, { Tab } from './components/Sidebar';
+import Sidebar, { Tab, pathFor } from './components/Sidebar';
 import { GlobalSearch } from './components/GlobalSearch';
 import { NotificationsMenu } from './components/NotificationsMenu';
 import { ThemeToggle, useTheme } from './components/ThemeToggle';
@@ -148,6 +148,17 @@ function Login({ supabase, onSignedIn }: { supabase: SupabaseClient; onSignedIn:
   );
 }
 
+function PageTitle({ tab, wide }: { tab: Tab; wide: boolean }) {
+  const p = pathFor(tab);
+  const title = p?.title || TAB_LABELS[tab].replace(/^[^:]+: /, '');
+  return (
+    <div className={`mx-auto mb-5 ${wide ? 'max-w-5xl' : 'max-w-3xl'}`}>
+      {p && p.crumbs.length > 0 && <nav aria-label="Where you are" className="text-xs text-slate-500 flex flex-wrap items-center gap-1">{p.crumbs.map((c, i) => <span key={c + i} className="flex items-center gap-1">{i > 0 && <span aria-hidden="true">/</span>}{c}</span>)}</nav>}
+      <h1 className="font-display text-xl md:text-2xl font-semibold mt-0.5">{title}</h1>
+    </div>
+  );
+}
+
 const GL_SUB: Record<string, GoSub> = { golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
@@ -218,8 +229,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
               <Menu className="w-5 h-5" />
               {Object.entries(badges).some(([k, v]) => k !== 'packages_expiring' && v > 0) && <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-rust-500" aria-label="New items" />}
             </button>
-            <span className="hidden lg:inline font-display font-semibold text-sm shrink-0 mr-1">{TAB_LABELS[tab]}</span>
-            <ConnectionPill />
+                        <ConnectionPill />
             <AppStatusPill key={`pill${refreshKey}`} supabase={supabase} onOpen={() => selectTab('settings')} />
             <button aria-label="AI assistant" title="AI assistant" onClick={() => selectTab('assistant')} className="p-1.5 text-slate-400 hover:text-ink shrink-0"><Bot className="w-5 h-5" /></button>
             <div className="flex-1 min-w-0"><GlobalSearch supabase={supabase} onOpenBusiness={openBusiness} onGo={(t) => selectTab(t)} /></div>
@@ -232,6 +242,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
         </header>
 
         <main className="flex-1 overflow-y-auto overscroll-contain p-5 md:p-8">
+          <PageTitle tab={tab} wide={tab === 'monitor' || tab === 'analytics' || tab.startsWith('gl_') || tab === 'golive' || tab === 'notifications'} />
           <div key={refreshKey} className={`mx-auto ${tab === 'monitor' || tab === 'analytics' || tab.startsWith('gl_') || tab === 'golive' || tab === 'notifications' ? 'max-w-5xl' : 'max-w-3xl'}`}>
             {tab === 'dashboard' && <Merged id="dashboard" shop={<Dashboard supabase={supabase} onOpenBusiness={openBusiness} onGo={(t) => selectTab(t)} />} booking={[{ id: 'o', label: 'Overview', node: <BookingInsights supabase={supabase} view="overview" /> }, { id: 'a', label: 'Activity', node: <BookingAdmin supabase={supabase} view="activity" /> }]} />}
             {tab === 'requests' && <Merged id="requests" shop={<OwnerRequests supabase={supabase} />} booking={[{ id: 'apps', label: 'Applications', node: <Bookings supabase={supabase} view="apps" /> }]} />}

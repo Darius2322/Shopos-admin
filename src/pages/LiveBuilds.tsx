@@ -33,15 +33,16 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [lastAt, setLastAt] = useState<number>(0);
+  const [mode, setMode] = useState<string>('exact');
   const [flash, setFlash] = useState<string | null>(null);
   const prev = useRef<Map<number, Kind>>(new Map());
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke('deploy-status', { body: { app } });
     if (error) { setErr('Could not reach the build status service.'); return; }
-    const d = data as { rows?: Row[]; error?: string };
+    const d = data as { rows?: Row[]; error?: string; mode?: string };
     if (d.error === 'token_missing') { setErr('The GitHub access key is not set on the server, so build status cannot be read.'); return; }
-    if (d.error === 'token_cannot_read') { setErr('The GitHub access key cannot read deployments. Give it read access to Deployments, then refresh.'); return; }
+    if (d.error === 'token_cannot_read') { setErr('The GitHub access key cannot read deployments. Give it read access to Deployments and Contents, then refresh.'); return; }
     if (d.error || !d.rows) { setErr('Build status is not available right now.'); return; }
     setErr(null);
     for (const r of d.rows) {
@@ -49,7 +50,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
       if (p && p !== k && (k === 'ready' || k === 'failed' || k === 'blocked')) setFlash(`${r.short} is ${META[k].label.toLowerCase()}`);
       prev.current.set(r.id, k);
     }
-    setRows(d.rows); setLastAt(Date.now());
+    setRows(d.rows); setMode(d.mode ?? 'exact'); setLastAt(Date.now());
   }, [supabase, app]);
 
   useEffect(() => { setRows(null); prev.current = new Map(); void load(); }, [load]);
@@ -80,6 +81,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
 
       {flash && <div role="status" className="rounded-card border border-slate-600 bg-slate-800 px-4 py-2.5 text-sm" style={{ animation: 'lb-pop .3s ease-out' }}><style>{`@keyframes lb-pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}`}</style>{flash}</div>}
       {err && <p className="text-sm text-rose-300">{err}</p>}
+      {!err && mode === 'estimated' && <p className="text-xs text-slate-400 rounded-card border border-slate-700 px-3 py-2">Estimated status: worked out from what each site is serving. For exact statuses and build logs, give the GitHub access key read access to Deployments.</p>}
       {!rows && !err && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 rounded-card bg-slate-800/60 animate-pulse" />)}</div>}
       {rows && rows.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No builds yet. Push to GitHub and it appears here.</Card>}
 
