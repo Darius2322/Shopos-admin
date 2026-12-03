@@ -1,5 +1,5 @@
 import { checkForNewVersion, flash } from './lib/checkUpdate';
-import GoLive from './pages/GoLive';
+import GoLive, { type Sub as GoSub } from './pages/GoLive';
 import Notifications from './pages/Notifications';
 import Website from './pages/Website';
 import LiveTerminal from './pages/LiveTerminal';
@@ -148,8 +148,11 @@ function Login({ supabase, onSignedIn }: { supabase: SupabaseClient; onSignedIn:
   );
 }
 
+const GL_SUB: Record<string, GoSub> = { golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
+const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
+
 const TAB_LABELS: Record<Tab, string> = {
-  mpesa: 'Payments', assistant: 'Assistant', golive: 'Go live', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
+  mpesa: 'Payments', assistant: 'Assistant', golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Go live: Preview', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
 };
@@ -229,7 +232,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
         </header>
 
         <main className="flex-1 overflow-y-auto overscroll-contain p-5 md:p-8">
-          <div key={refreshKey} className={`mx-auto ${tab === 'monitor' || tab === 'analytics' || tab === 'golive' || tab === 'notifications' ? 'max-w-5xl' : 'max-w-3xl'}`}>
+          <div key={refreshKey} className={`mx-auto ${tab === 'monitor' || tab === 'analytics' || tab.startsWith('gl_') || tab === 'golive' || tab === 'notifications' ? 'max-w-5xl' : 'max-w-3xl'}`}>
             {tab === 'dashboard' && <Merged id="dashboard" shop={<Dashboard supabase={supabase} onOpenBusiness={openBusiness} onGo={(t) => selectTab(t)} />} booking={[{ id: 'o', label: 'Overview', node: <BookingInsights supabase={supabase} view="overview" /> }, { id: 'a', label: 'Activity', node: <BookingAdmin supabase={supabase} view="activity" /> }]} />}
             {tab === 'requests' && <Merged id="requests" shop={<OwnerRequests supabase={supabase} />} booking={[{ id: 'apps', label: 'Applications', node: <Bookings supabase={supabase} view="apps" /> }]} />}
             {tab === 'businesses' && (
@@ -259,7 +262,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {(tab === 'apps' || tab === 'releases' || tab === 'installers') && <AppsAndUpdates key={tab} supabase={supabase} start={tab === 'installers' ? 'installers' : 'updates'} badges={badges} />}
             {tab === 'analytics' && <Merged id="analytics" shop={<Analytics supabase={supabase} />} booking={[{ id: 'an', label: 'Analytics', node: <BookingAdmin supabase={supabase} view="analytics" /> }, { id: 'rep', label: 'Reports', node: <BookingInsights supabase={supabase} view="reports" /> }, { id: 'rev', label: 'Revenue', node: <BookingAdmin supabase={supabase} view="revenue" /> }]} />}
             {tab === 'monitor' && <Monitor supabase={supabase} />}
-            {tab === 'golive' && <GoLive supabase={supabase} onGoNotifications={() => selectTab('notifications')} />}
+            {(tab === 'golive' || tab.startsWith('gl_')) && <GoLive supabase={supabase} sub={GL_SUB[tab] ?? 'overview'} onSub={(x) => selectTab(GL_TAB[x])} onGoNotifications={() => selectTab('notifications')} />}
             {tab === 'website' && <Website supabase={supabase} />}
             {tab === 'live' && <LiveTerminal supabase={supabase} />}
             {tab === 'notifications' && <Notifications supabase={supabase} />}

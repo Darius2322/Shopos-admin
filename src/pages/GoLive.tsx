@@ -4,6 +4,7 @@ import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, His
 import { Card, Modal, Skeleton } from '../components/ui';
 import { askConfirm, showAlert } from '../lib/dialog';
 import { PlatformAnalytics } from '../components/PlatformAnalytics';
+import LiveBuilds from './LiveBuilds';
 
 const PROD = 'https://www.shopos.co.ke';
 const STAGING = 'https://shopos-app-staging.vercel.app';
@@ -21,7 +22,7 @@ interface Meta { version?: string; builtAt?: string; size?: number; sha256?: str
 interface Run { id: number; number: number; status: string; conclusion: string | null; at: string; url: string }
 interface Ping { url: string; ok: boolean; status: number; ms: number }
 interface LogRow { id: string; at: string; app: string; action: string; from_sha: string | null; to_sha: string | null; note: string | null }
-type Sub = 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
+export type Sub = 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
 type Any = Record<string, any>;
 
 type Area = 'pos' | 'booking' | 'website' | 'infra';
@@ -273,8 +274,8 @@ function DataSafetyPanel({ supabase }: { supabase: SupabaseClient }) {
 
 /** Go live: its own menu. What is on staging and production and for how long, releasing one app or all, moving back to an earlier version,
  * the Android apps, every link, and a log of who released what. */
-export default function GoLive({ supabase, onGoNotifications }: { supabase: SupabaseClient; onGoNotifications?: () => void }) {
-  const [sub, setSub] = useState<Sub>('overview');
+export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { supabase: SupabaseClient; onGoNotifications?: () => void; sub: Sub; onSub: (s: Sub) => void }) {
+  const setSub = onSub;
   const [previewStart, setPreviewStart] = useState('website');
   const [changesFor, setChangesFor] = useState<string | null>(null);
   const [histProd, setHistProd] = useState<'website' | 'owner' | 'booker' | 'admin'>('website');
@@ -614,16 +615,14 @@ export default function GoLive({ supabase, onGoNotifications }: { supabase: Supa
 
   return (
     <div className="space-y-4">
-      <div role="tablist" aria-label="Go live" className="flex gap-1 border-b border-slate-700 overflow-x-auto">
-        {SUBS.map(([id, label, Icon]) => (
-          <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`flex items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 -mb-px ${sub === id ? 'border-field-500 text-ink' : 'border-transparent text-slate-400 hover:text-ink'}`}><Icon className="w-4 h-4" />{label}</button>
-        ))}
-        <button onClick={() => void loadAll()} disabled={loading || busy} className="ml-auto px-3 text-slate-400 hover:text-ink" aria-label="Refresh"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
+      <div className="flex items-center justify-end">
+        <button onClick={() => void loadAll()} disabled={loading || busy} className="px-3 text-slate-400 hover:text-ink" aria-label="Refresh"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
       </div>
       {err && <p className="text-sm text-rust-500">{err}</p>}
       {done && <p className="text-sm text-field-500 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />{done}</p>}
       {loading && !web && <Skeleton rows={4} />}
 
+      {sub === 'builds' && <LiveBuilds supabase={supabase} />}
       {sub === 'overview' && web && <>
         <ProductCards />
         <div className="grid sm:grid-cols-2 gap-3">

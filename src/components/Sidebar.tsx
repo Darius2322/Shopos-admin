@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity } from 'lucide-react';
+import { Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2 } from 'lucide-react';
 
 import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges } from '../lib/badges';
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage';
+export type Tab = 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_builds' | 'gl_release' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -33,7 +33,16 @@ export const TABS: [Tab, string, any][] = [
   ['notifications', 'Push notifications', Bell],
   ['website', 'Website', Globe],
   ['promote', 'Promote (adverts)', Rocket],
-  ['golive', 'Go live', Rocket],
+  ['golive', 'Overview', LayoutDashboard],
+  ['gl_builds', 'Live builds', Activity],
+  ['gl_release', 'Release', Rocket],
+  ['gl_history', 'History & roll back', History],
+  ['gl_apps', 'Android & desktop apps', Smartphone],
+  ['gl_safety', 'Data safety', ShieldCheck],
+  ['gl_preview', 'Preview', MonitorSmartphone],
+  ['gl_links', 'Links', Link2],
+  ['gl_activity', 'Activity log', ScrollText],
+  ['gl_analytics', 'Release analytics', BarChart3],
   ['live', 'Live terminal', Radio],
   ['monitor', 'Monitor', Terminal],
   ['audit', 'Audit Logs', ScrollText],
@@ -60,7 +69,7 @@ const GROUPS: Group[] = [
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
   { id: 'status', label: 'Status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage'] },
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
-  { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive'] },
+  { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_builds', 'gl_release', 'gl_history', 'gl_apps', 'gl_safety', 'gl_preview', 'gl_links', 'gl_activity', 'gl_analytics'] },
   { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', { id: 'tools', label: 'Tools', icon: Terminal, tabs: ['database', 'assistant', { id: 'watch', label: 'Watching', icon: Radio, tabs: ['live', 'monitor', 'audit'] }] }, 'settings'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
