@@ -12,6 +12,9 @@ let client: SupabaseClient | null = null;
 // ---- sound: a short two-note chime when something new arrives. Browsers only allow audio after a tap, so we unlock on the first one. ----
 const MUTE_KEY = 'shopos-admin-sound';
 export const soundOn = (): boolean => { try { return localStorage.getItem(MUTE_KEY) !== 'off'; } catch { return true; } };
+const QUIET_KEY = 'shopos-admin-quiet-requests';
+export const requestAlertsOn = (): boolean => { try { return localStorage.getItem(QUIET_KEY) !== 'quiet'; } catch { return true; } };
+export const setRequestAlerts = (on: boolean) => { try { localStorage.setItem(QUIET_KEY, on ? 'on' : 'quiet'); } catch { /* ignore */ } window.dispatchEvent(new Event('badges:refresh')); };
 export const setSoundOn = (on: boolean) => { try { localStorage.setItem(MUTE_KEY, on ? 'on' : 'off'); } catch { /* ignore */ } };
 let ctx: AudioContext | null = null;
 function audio(): AudioContext | null {
@@ -73,6 +76,7 @@ export async function refreshBadges() {
   const { data, error } = await client.rpc('admin_badge_counts');
   if (error || !data) return; // a failed refresh keeps the last numbers instead of flashing zeros
   const next = { ...EMPTY, ...(data as Partial<Badges>) };
+  if (!requestAlertsOn()) next.requests = 0;
   if (seeded && total(next) > total(current)) announce(next, current);
   seeded = true;
   current = next;

@@ -8,6 +8,7 @@ import { OwnerRequest } from '../lib/types';
 import { supabaseUrl } from '../lib/supabase';
 import { askConfirm } from '../lib/dialog';
 import { InstantSignupCard } from '../components/InstantSignupCard';
+import { SignupActivity } from '../components/SignupActivity';
 
 export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }) {
   const [requests, setRequests] = useState<OwnerRequest[]>([]);
@@ -92,6 +93,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
   return (
     <div className="space-y-3">
       <InstantSignupCard supabase={supabase} />
+      <SignupActivity supabase={supabase} />
       <h2 className="font-display font-semibold text-lg mb-1">Owner sign-up requests</h2>
       <ErrorText>{error}</ErrorText>
       {requests.length === 0 && <EmptyState message="No requests." />}
