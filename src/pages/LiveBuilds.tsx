@@ -55,6 +55,8 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
 
   useEffect(() => { setRows(null); prev.current = new Map(); void load(); }, [load]);
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
+  const curProdId = rows?.find((r) => kindOf(r) === 'ready' && /production/i.test(r.environment))?.id;
+  const curStageId = rows?.find((r) => kindOf(r) === 'ready' && !/production/i.test(r.environment))?.id;
   const active = !!rows?.some((r) => ['queued', 'building'].includes(kindOf(r)));
   const recent = !!rows?.[0] && now - new Date(rows[0].created_at).getTime() < 180000;
   useEffect(() => {
@@ -85,13 +87,23 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
       {!rows && !err && <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-20 rounded-card bg-slate-800/60 animate-pulse" />)}</div>}
       {rows && rows.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No builds yet. Push to GitHub and it appears here.</Card>}
 
+      {rows && rows.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-300" aria-label="Colour key">
+        {([['bg-amber-400', 'Building now'], ['bg-emerald-400', 'Live in production'], ['bg-sky-400', 'Current on staging'], ['bg-rose-400', 'Failed or blocked'], ['bg-slate-500', 'Older or replaced']] as const).map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${c}`} />{l}</span>)}
+      </div>}
+
       <div className="space-y-2.5">
         {rows?.map((r) => {
-          const k = kindOf(r); const m = META[k];
+          const k = kindOf(r); const base = META[k];
+          const isProdRow = /production/i.test(r.environment);
+          const role: 'prod' | 'stage' | null = k === 'ready' ? (r.id === curProdId ? 'prod' : r.id === curStageId ? 'stage' : null) : null;
+          const m = role === 'prod' ? { label: 'Live in production', tone: 'text-emerald-950 bg-emerald-400', dot: 'bg-emerald-400' }
+            : role === 'stage' ? { label: 'Current on staging', tone: 'text-sky-950 bg-sky-400', dot: 'bg-sky-400' }
+            : k === 'ready' ? { label: 'Ready · older', tone: 'text-slate-300 bg-slate-700/60', dot: 'bg-slate-400' }
+            : k === 'building' ? { label: 'Building now', tone: 'text-amber-950 bg-amber-400', dot: 'bg-amber-400' }
+            : base;
           const took = k === 'building' || k === 'queued' ? now - new Date(r.created_at).getTime() : new Date(r.updated_at).getTime() - new Date(r.created_at).getTime();
-          const prod = /production/i.test(r.environment);
           return (
-            <Card key={r.id} className="p-4 overflow-hidden relative">
+            <Card key={r.id} className={`p-4 overflow-hidden relative ${role === 'prod' ? 'ring-2 ring-emerald-400/70' : role === 'stage' ? 'ring-2 ring-sky-400/60' : k === 'building' ? 'ring-2 ring-amber-400/70' : k === 'failed' || k === 'blocked' ? 'ring-1 ring-rose-400/50' : ''}`}>
               <div className="flex items-start gap-3">
                 <span className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${m.tone}`}>
                   {k === 'building' ? <Loader2 className="w-4 h-4 animate-spin" /> : k === 'ready' ? <CheckCircle2 className="w-4 h-4" /> : k === 'failed' ? <XCircle className="w-4 h-4" /> : k === 'blocked' ? <Ban className="w-4 h-4" /> : k === 'queued' ? <Clock className="w-4 h-4" /> : <Circle className="w-4 h-4" />}
@@ -99,7 +111,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${m.tone}`}>{m.label}</span>
-                    <span className="text-xs text-slate-400">{prod ? 'Production' : 'Preview'} · {r.ref}</span>
+                    <span className="text-xs text-slate-400">{isProdRow ? 'Production' : 'Staging / preview'} · {r.ref}</span>
                     <span className="text-xs text-slate-500 tabular-nums ml-auto">{k === 'building' || k === 'queued' ? dur(took) : k === 'old' ? '' : dur(took)}</span>
                   </div>
                   <div className="text-sm font-medium mt-1.5 truncate">{r.message || 'No message'}</div>
