@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Card, EmptyState, ErrorText, Modal, Skeleton } from '../components/ui';
 import { describeError } from '../lib/errors';
+import { DeleteActions } from '../components/DeleteActions';
 
 interface Settings { auto_pause: boolean; after: number; warn: number[]; mode: 'instant' | 'approval'; skip: boolean }
 interface Over {
@@ -136,7 +137,7 @@ export default function AutoPause({ supabase }: { supabase: SupabaseClient }) {
         <Card>
           <h3 className="text-sm font-semibold mb-2">Paused for being unused ({o.paused.length})</h3>
           {o.paused.length === 0 ? <p className="text-xs text-slate-500">None right now.</p> : <ul className="divide-y divide-slate-700/60">{o.paused.map((p) => (
-            <li key={p.id} className="py-2 flex items-center gap-2 text-sm"><span className="flex-1 min-w-0"><span className="block truncate">{p.name}</span><span className="block text-[11px] text-slate-500">Paused {when(p.paused_at)} · unused for {human(p.days)}</span></span><button className="btn-secondary text-xs" disabled={busy} onClick={() => void decide(p.id, true)}>Activate</button></li>))}</ul>}
+            <li key={p.id} className="py-2.5 text-sm"><div className="flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block truncate">{p.name}</span><span className="block text-[11px] text-slate-500">Paused {when(p.paused_at)} · unused for {human(p.days)}</span></span><button className="btn-secondary text-xs" disabled={busy} onClick={() => void decide(p.id, true)}>Activate</button></div><div className="mt-2"><DeleteActions supabase={supabase} id={p.id} name={p.name} kind="shop" onDone={() => void loadOver()} /></div></li>))}</ul>}
         </Card>
       )}
 

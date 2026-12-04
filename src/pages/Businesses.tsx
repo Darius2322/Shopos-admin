@@ -1,3 +1,4 @@
+import { LastSeenTag, useLastSeen } from '../components/LastSeenTag';
 import { useEffect, useMemo, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { ChevronRight, Plus, Search, X } from 'lucide-react';
@@ -9,6 +10,7 @@ type ActivityFilter = 'all' | 'active7d' | 'active30d' | 'inactive30d';
 
 export default function Businesses({ supabase, onOpen, onNew }: { supabase: SupabaseClient; onOpen: (id: string) => void; onNew?: () => void }) {
   const [businesses, setBusinesses] = useState<Business[]>([]);
+  const seen = useLastSeen(supabase);
   const [userCounts, setUserCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -113,7 +115,7 @@ export default function Businesses({ supabase, onOpen, onNew }: { supabase: Supa
               <div className="text-sm font-medium">{b.name}</div>
               <div className="text-xs text-slate-400">{b.email ?? 'No email'} · {new Date(b.created_at).toLocaleDateString()} · {userCounts[b.id] ?? 0} user{(userCounts[b.id] ?? 0) === 1 ? '' : 's'}</div>
               <div className="text-xs text-slate-500 mt-0.5">
-                Last active: <span className="font-medium">{formatLastActive(b.last_active_at)}</span>
+                Last active: <span className="font-medium">{formatLastActive(b.last_active_at)}</span> · <LastSeenTag row={seen[b.id]} />
                 {b.last_active_at && (
                   <span className="block text-slate-400">
                     {new Date(b.last_active_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}

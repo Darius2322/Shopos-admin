@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Check, X, HelpCircle, Trash2 } from 'lucide-react';
+import { Check, X, HelpCircle, Trash2, ChevronRight } from 'lucide-react';
 import { Card, EmptyState, ErrorText, Skeleton, StatusBadge } from '../components/ui';
 import { PackagePicker, PickerValue, applyPick, pickMonths } from '../components/PackagePicker';
 import { OtpDeliveryActions } from '../components/OtpDeliveryActions';
@@ -14,6 +14,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
   const [requests, setRequests] = useState<OwnerRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [approvedCode, setApprovedCode] = useState<{ businessName: string; code: string; phone: string | null; email: string; activationLink: string | null } | null>(null);
   const [reasonPromptFor, setReasonPromptFor] = useState<{ id: string; decision: 'rejected' | 'info_requested' } | null>(null);
@@ -88,6 +89,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
     } finally { setBusy(null); }
   }
 
+  const openReq = requests.find((x) => x.id === openId) ?? null;
   if (loading) return <Skeleton />;
 
   return (
@@ -97,8 +99,24 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
       <h2 className="font-display font-semibold text-lg mb-1">Owner sign-up requests</h2>
       <ErrorText>{error}</ErrorText>
       {requests.length === 0 && <EmptyState message="No requests." />}
-      {requests.map((r) => (
-        <Card key={r.id}>
+      <div className="space-y-2">
+        {requests.map((r) => (
+          <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full text-left card p-3.5 hover:border-field-500 transition-colors flex items-center gap-3">
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2 flex-wrap"><span className="text-sm font-medium truncate">{r.business_name}</span>{r.message?.startsWith('Self-serve') && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Automatic</span>}</span>
+              <span className="block text-xs text-slate-400 mt-0.5 truncate">{r.full_name} · {r.email}</span>
+              <span className="block text-xs text-slate-500 mt-0.5">{new Date(r.created_at).toLocaleString()}</span>
+            </span>
+            <StatusBadge status={r.status} />
+            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+          </button>
+        ))}
+      </div>
+
+      {openReq && (
+        <Modal wide onClose={() => setOpenId(null)}>
+          <div className="flex items-center justify-between mb-3"><h3 className="font-display font-semibold text-lg">Request details</h3><button onClick={() => setOpenId(null)} aria-label="Close" className="w-8 h-8 rounded-full hover:bg-slate-700/50 flex items-center justify-center"><X className="w-4 h-4" /></button></div>
+          {(() => { const r = openReq; return (<div>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="text-sm font-medium">{r.business_name}</div>
@@ -155,8 +173,9 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
               <Trash2 className="w-3.5 h-3.5" /> Delete
             </button>
           </div>
-        </Card>
-      ))}
+        </div>); })()}
+        </Modal>
+      )}
 
       {reasonPromptFor && (
         <Modal onClose={() => { setReasonPromptFor(null); setReasonText(''); }}>
@@ -216,11 +235,11 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
   );
 }
 
-function Modal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
+function Modal({ children, onClose, wide }: { children: React.ReactNode; onClose: () => void; wide?: boolean }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} />
-      <div className="relative card p-5 max-w-sm w-full">{children}</div>
+      <div className={`relative card p-5 w-full ${wide ? 'max-w-lg max-h-[88vh] overflow-y-auto' : 'max-w-sm'}`}>{children}</div>
     </div>
   );
 }

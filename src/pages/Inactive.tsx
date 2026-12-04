@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Card, EmptyState, ErrorText, Modal, Skeleton } from '../components/ui';
 import { describeError } from '../lib/errors';
+import { DeleteActions } from '../components/DeleteActions';
 
 interface Biz {
   kind: 'shop' | 'booking'; id: string; name: string; status: string | null; email: string | null; phone: string | null; package: string | null;
@@ -134,6 +135,7 @@ export default function Inactive({ supabase, onOpenBusiness }: { supabase: Supab
                         {r.phone && <a className="btn-secondary text-xs" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${waNumber(r.phone)}?text=${encodeURIComponent(msg)}`}>Share on WhatsApp</a>}
                         {r.email && <a className="btn-secondary text-xs" href={`mailto:${r.email}?subject=${encodeURIComponent('Can we help you with ShopOS?')}&body=${encodeURIComponent(msg.replace('utm_source=whatsapp', 'utm_source=email'))}`}>Email nudge</a>}
                       </div>
+                      <div className="pt-3 mt-1 border-t border-slate-800"><p className="text-[11px] uppercase tracking-wide text-slate-500 mb-2">Remove this business</p><DeleteActions supabase={supabase} id={r.id} name={r.name} kind={r.kind} onDone={() => { setOpen(null); setRows((x) => (x ?? []).filter((b) => b.id !== r.id)); }} /></div>
                     </div>
                     </Modal>
                   )}

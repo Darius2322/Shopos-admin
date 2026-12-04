@@ -143,6 +143,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -153,12 +154,12 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
       const res = await fetch(`${supabaseUrl}/functions/v1/admin-delete-business`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
-        body: JSON.stringify({ businessId, confirmName: deleteConfirmName, purge: purgeMode, reason: 'Deleted by platform admin' })
+        body: JSON.stringify({ businessId, confirmName: deleteConfirmName, purge: purgeMode, password: purgeMode ? deletePassword : undefined, reason: 'Deleted by platform admin' })
       });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? 'Could not delete business');
       if (purgeMode) { onBack(); return; }
-      setDeleteOpen(false); setDeleteConfirmName(''); await load();
+      setDeleteOpen(false); setDeleteConfirmName(''); setDeletePassword(''); await load();
     } catch (err) {
       setDeleteError(describeError(err, 'Could not delete business'));
     } finally { setDeleting(false); }
@@ -522,21 +523,29 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
 
           <div className="border-t border-rust-500/20 pt-4">
             <h3 className="font-display font-semibold text-sm mb-2 text-rust-500">Danger zone</h3>
-            {(business as any).deleted_at ? (
-              <Card className="space-y-3 border-rust-500/30">
-                <div className="text-sm font-medium">Permanently erase</div>
-                <div className="text-xs text-slate-400">Removes every record and account for good. Only available because this business is already deleted. Cannot be undone.</div>
-                <button onClick={() => { setPurgeMode(true); setDeleteOpen(true); }} className="btn-secondary text-xs px-2.5 py-1 text-rust-500 flex items-center gap-1 w-fit"><Trash2 className="w-3.5 h-3.5" /> Permanently erase…</button>
-              </Card>
-            ) : (
-              <Card className="flex items-center justify-between gap-3 border-rust-500/30">
+            <div className="space-y-3">
+              {(business as any).deleted_at ? (
+                <Card className="border-slate-700">
+                  <div className="text-sm font-medium">Soft deleted</div>
+                  <div className="text-xs text-slate-400 mt-0.5">Closed and hidden. All data is kept and you can restore it from the Deleted list.</div>
+                </Card>
+              ) : (
+                <Card className="flex items-center justify-between gap-3 border-amber-500/30">
+                  <div>
+                    <div className="text-sm font-medium">Soft delete</div>
+                    <div className="text-xs text-slate-400">Closes access for the owner and all staff straight away. Nothing is erased, and it can be restored for 30 days.</div>
+                  </div>
+                  <button onClick={() => { setPurgeMode(false); setDeleteOpen(true); }} className="btn-secondary text-xs px-2.5 py-1 flex items-center gap-1 shrink-0"><Trash2 className="w-3.5 h-3.5" /> Soft delete</button>
+                </Card>
+              )}
+              <Card className="flex items-center justify-between gap-3 border-rust-500/60 bg-rust-500/5">
                 <div>
-                  <div className="text-sm font-medium">Delete this business</div>
-                  <div className="text-xs text-slate-400">Soft delete: closes access for the owner and all staff immediately. Nothing is erased, and it can be restored for 30 days.</div>
+                  <div className="text-sm font-semibold text-rust-500">Delete permanently</div>
+                  <div className="text-xs text-slate-400">Erases every record and every sign-in for this business for good. It cannot be undone. Needs your admin password.</div>
                 </div>
-                <button onClick={() => { setPurgeMode(false); setDeleteOpen(true); }} className="btn-secondary text-xs px-2.5 py-1 text-rust-500 flex items-center gap-1 shrink-0"><Trash2 className="w-3.5 h-3.5" /> Delete</button>
+                <button onClick={() => { setPurgeMode(true); setDeleteOpen(true); }} className="text-xs font-semibold px-3 py-2 rounded-card bg-rust-500 text-white hover:opacity-90 flex items-center gap-1 shrink-0"><Trash2 className="w-3.5 h-3.5" /> Delete permanently</button>
               </Card>
-            )}
+            </div>
           </div>
         </div>
       )}
@@ -587,23 +596,24 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
             <h3 className="font-display font-semibold text-lg mb-1 text-rust-500">{purgeMode ? 'Permanently erase' : 'Delete'} {business.name}</h3>
             <p className="text-xs text-slate-400 mb-3">
               {purgeMode
-                ? "This permanently removes every branch, product, sale, customer, and financial record for this business, plus the owner's and every employee's account. There is no undo. Type the business name to confirm."
+                ? "This permanently removes every branch, product, sale, customer, and financial record for this business, plus the owner's and every employee's account. There is no undo. Type the business name and enter your admin password to confirm."
                 : "This closes the business and everyone's sign-in straight away. No data is erased and you can restore it later. Type the business name to confirm."}
             </p>
             <input
               className="input mb-3" type="text" placeholder={business.name}
               value={deleteConfirmName} onChange={(e) => setDeleteConfirmName(e.target.value)} autoFocus
             />
+            {purgeMode && <input className="input mb-3" type="password" autoComplete="current-password" placeholder="Your admin password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />}
             {deleteError && <p className="text-xs text-rust-500 mb-3">{deleteError}</p>}
             <div className="flex gap-2">
               <button
                 onClick={deleteBusiness}
-                disabled={deleting || deleteConfirmName.trim().toLowerCase() !== business.name.trim().toLowerCase()}
+                disabled={deleting || deleteConfirmName.trim().toLowerCase() !== business.name.trim().toLowerCase() || (purgeMode && deletePassword.length < 1)}
                 className="btn-primary flex-1 !bg-rust-500 hover:!bg-rust-500"
               >
-                {deleting ? 'Working…' : purgeMode ? 'Permanently erase' : 'Delete (soft)'}
+                {deleting ? 'Working…' : purgeMode ? 'Delete permanently' : 'Soft delete'}
               </button>
-              <button onClick={() => { setDeleteOpen(false); setDeleteConfirmName(''); setDeleteError(null); }} className="btn-secondary flex-1">Cancel</button>
+              <button onClick={() => { setDeleteOpen(false); setDeleteConfirmName(''); setDeletePassword(''); setDeleteError(null); }} className="btn-secondary flex-1">Cancel</button>
             </div>
           </div>
         </div>

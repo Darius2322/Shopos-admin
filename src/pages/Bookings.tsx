@@ -1,3 +1,5 @@
+import { InstantBookingCard } from '../components/InstantBookingCard';
+import { LastSeenTag, useLastSeen } from '../components/LastSeenTag';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Check, X, Copy, KeyRound, Plus, ExternalLink, Pause, Play, Trash2, Pencil, Download, ChevronRight, ArrowLeft, Phone, Mail, MessageCircle, Star, Eye, EyeOff } from 'lucide-react';
@@ -31,6 +33,8 @@ export default function Bookings({ supabase, view }: { supabase: SupabaseClient;
   const [stats, setStats] = useState<Record<string, { revenue: number; upcoming: number }>>({});
   const [openBiz, setOpenBiz] = useState<Biz | null>(null); useBackClose(!!openBiz, () => setOpenBiz(null)); const [bTab, setBTab] = useState('overview');
   const [reset, setReset] = useState<{ id: string; name: string; pw: string } | null>(null);
+  const [openApp, setOpenApp] = useState<string | null>(null);
+  const seen = useLastSeen(supabase);
 
   const load = useCallback(async () => {
     const [a, b, c] = await Promise.all([
@@ -113,16 +117,31 @@ export default function Bookings({ supabase, view }: { supabase: SupabaseClient;
       {err && <ErrorText>{err}</ErrorText>}
       {msg && <Card className="p-3 text-sm break-words flex items-start gap-2"><span className="flex-1">{msg}</span><button onClick={() => navigator.clipboard?.writeText(msg)} className="text-slate-400" aria-label="Copy"><Copy className="w-4 h-4" /></button></Card>}
 
-      {tab === 'apps' && (apps.length === 0 ? <EmptyState message="No applications yet. People apply from the Bookings page on the website." /> : apps.map((a) => (
-        <Card key={a.id} className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0"><div className="font-medium">{a.business_name} <span className="text-xs text-slate-400">· {KINDS.find((k) => k[0] === a.kind)?.[1] ?? a.kind}</span></div>
-              <div className="text-sm text-slate-500">{a.contact_name} · <a href={`tel:${a.phone}`} className="underline">{a.phone}</a>{a.email ? ` · ${a.email}` : ''}{a.city ? ` · ${a.city}` : ''}</div>
-              {a.message && <p className="text-sm mt-1">“{a.message}”</p>}<div className="text-xs text-slate-400 mt-1">{new Date(a.created_at).toLocaleString()}</div></div>
-            <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${a.status === 'pending' ? 'bg-amber-100 text-amber-800' : a.status === 'approved' ? 'bg-field-50 text-field-700' : 'bg-slate-100 text-slate-500'}`}>{a.status}</span>
+      {tab === 'apps' && <InstantBookingCard supabase={supabase} />}
+      {tab === 'apps' && (apps.length === 0 ? <EmptyState message="No applications yet. People register from the Bookings page on the website." /> : <div className="space-y-2">{apps.map((a) => (
+        <button key={a.id} onClick={() => setOpenApp(a.id)} className="w-full text-left card p-3.5 hover:border-field-500 transition-colors flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 flex-wrap"><span className="font-medium truncate">{a.business_name}</span>{a.message?.startsWith('Self-serve') && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Automatic</span>}</span>
+            <span className="block text-xs text-slate-400 mt-0.5 truncate">{a.contact_name}{a.email ? ` · ${a.email}` : ''}</span>
+            <span className="block text-xs text-slate-500 mt-0.5">{new Date(a.created_at).toLocaleString()}</span>
+          </span>
+          <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${a.status === 'pending' ? 'bg-amber-100 text-amber-800' : a.status === 'approved' ? 'bg-field-50 text-field-700' : 'bg-slate-100 text-slate-500'}`}>{a.status}</span>
+          <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
+        </button>))}</div>)}
+      {tab === 'apps' && (() => { const a = apps.find((x) => x.id === openApp); if (!a) return null; return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setOpenApp(null)} />
+          <div className="relative card p-5 max-w-md w-full max-h-[88vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-3"><h3 className="font-display font-semibold text-lg">Booking request</h3><button onClick={() => setOpenApp(null)} aria-label="Close" className="w-8 h-8 rounded-full hover:bg-slate-700/50 flex items-center justify-center"><X className="w-4 h-4" /></button></div>
+            <div className="font-medium">{a.business_name} <span className="text-xs text-slate-400">· {KINDS.find((k) => k[0] === a.kind)?.[1] ?? a.kind}</span></div>
+            <div className="text-sm text-slate-400 mt-1">{a.contact_name} · <a href={`tel:${a.phone}`} className="underline">{a.phone}</a></div>
+            {a.email && <div className="text-sm text-slate-400">{a.email}</div>}
+            {a.city && <div className="text-sm text-slate-400">{a.city}</div>}
+            {a.message && <p className="text-sm mt-2 italic">“{a.message}”</p>}
+            <div className="text-xs text-slate-500 mt-2">Sent {new Date(a.created_at).toLocaleString()} · {a.message?.startsWith('Self-serve') ? 'Created automatically' : a.status === 'approved' ? 'Approved by you' : a.status}</div>
+            {a.status === 'pending' && <div className="flex gap-2 mt-4"><button onClick={() => { setOpenApp(null); approve(a); }} className="btn-primary text-sm inline-flex items-center gap-1"><Check className="w-4 h-4" />Approve & create</button><button onClick={() => { void rejectApp(a.id); setOpenApp(null); }} className="btn-secondary text-sm inline-flex items-center gap-1"><X className="w-4 h-4" />Reject</button></div>}
           </div>
-          {a.status === 'pending' && <div className="flex gap-2 mt-3"><button onClick={() => approve(a)} className="btn-primary text-xs !py-1 inline-flex items-center gap-1"><Check className="w-3 h-3" />Approve & create</button><button onClick={() => rejectApp(a.id)} className="btn-secondary text-xs !py-1 inline-flex items-center gap-1"><X className="w-3 h-3" />Reject</button></div>}
-        </Card>)))}
+        </div>); })()}
 
       {tab === 'bookings' && (
         <>
@@ -159,6 +178,7 @@ export default function Bookings({ supabase, view }: { supabase: SupabaseClient;
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0"><div className="font-medium">{b.name}{b.is_test && <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-800 align-middle">Test</span>} <span className="text-xs text-slate-400">· {KINDS.find((k) => k[0] === b.kind)?.[1] ?? b.kind}</span></div>
                   <div className="text-sm text-slate-500">{b.email ?? ''}{b.city ? ` · ${b.city}` : ''}{b.phone ? ` · ${b.phone}` : ''}</div>
+                  <LastSeenTag row={seen[b.id]} />
                   <a href={`${SITE}/book/${b.slug}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-xs text-field-700 inline-flex items-center gap-1 mt-1">/book/{b.slug}<ExternalLink className="w-3 h-3" /></a></div>
                 <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${b.status === 'active' ? 'bg-field-50 text-field-700' : b.status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-rust-500/10 text-rust-500'}`}>{b.status}</span>
               </div>
