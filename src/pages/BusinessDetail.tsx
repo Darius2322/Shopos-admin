@@ -11,6 +11,7 @@ import BusinessProfile from './BusinessProfile';
 import { Branch, Business, BusinessStatus, OtpStatusRow, Profile } from '../lib/types';
 import { describeError } from '../lib/errors';
 import { supabaseUrl } from '../lib/supabase';
+import { DeletePasswordField } from '../components/DeletePasswordField';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -596,14 +597,14 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
             <h3 className="font-display font-semibold text-lg mb-1 text-rust-500">{purgeMode ? 'Permanently erase' : 'Delete'} {business.name}</h3>
             <p className="text-xs text-slate-400 mb-3">
               {purgeMode
-                ? "This permanently removes every branch, product, sale, customer, and financial record for this business, plus the owner's and every employee's account. There is no undo. Type the business name and enter your admin password to confirm."
+                ? "This permanently removes every branch, product, sale, customer, and financial record for this business, plus the owner's and every employee's account. There is no undo. Type the business name and enter your deletion password to confirm."
                 : "This closes the business and everyone's sign-in straight away. No data is erased and you can restore it later. Type the business name to confirm."}
             </p>
             <input
               className="input mb-3" type="text" placeholder={business.name}
               value={deleteConfirmName} onChange={(e) => setDeleteConfirmName(e.target.value)} autoFocus
             />
-            {purgeMode && <input className="input mb-3" type="password" autoComplete="current-password" placeholder="Your admin password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />}
+            {purgeMode && <DeletePasswordField supabase={supabase} value={deletePassword} onChange={setDeletePassword} />}
             {deleteError && <p className="text-xs text-rust-500 mb-3">{deleteError}</p>}
             <div className="flex gap-2">
               <button

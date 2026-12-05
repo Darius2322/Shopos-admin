@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Check, X, HelpCircle, Trash2, ChevronRight } from 'lucide-react';
+import { Check, X, HelpCircle, Trash2, ChevronRight, ArrowLeft } from 'lucide-react';
 import { Card, EmptyState, ErrorText, Skeleton, StatusBadge } from '../components/ui';
 import { PackagePicker, PickerValue, applyPick, pickMonths } from '../components/PackagePicker';
 import { OtpDeliveryActions } from '../components/OtpDeliveryActions';
@@ -94,10 +94,11 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
 
   return (
     <div className="space-y-3">
+      <ErrorText>{error}</ErrorText>
+      {!openReq && <>
       <InstantSignupCard supabase={supabase} />
       <SignupActivity supabase={supabase} />
       <h2 className="font-display font-semibold text-lg mb-1">Owner sign-up requests</h2>
-      <ErrorText>{error}</ErrorText>
       {requests.length === 0 && <EmptyState message="No requests." />}
       <div className="space-y-2">
         {requests.map((r) => (
@@ -112,33 +113,43 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
           </button>
         ))}
       </div>
+      </>}
 
-      {openReq && (
-        <Modal wide onClose={() => setOpenId(null)}>
-          <div className="flex items-center justify-between mb-3"><h3 className="font-display font-semibold text-lg">Request details</h3><button onClick={() => setOpenId(null)} aria-label="Close" className="w-8 h-8 rounded-full hover:bg-slate-700/50 flex items-center justify-center"><X className="w-4 h-4" /></button></div>
-          {(() => { const r = openReq; return (<div>
+      {openReq && (() => { const r = openReq; const auto = !!r.message?.startsWith('Self-serve'); const row = (k: string, v: React.ReactNode) => (<div className="flex gap-3 py-2 border-b border-slate-700/60 last:border-0 text-sm"><span className="w-28 shrink-0 text-slate-400">{k}</span><span className="min-w-0 break-words">{v}</span></div>); return (
+        <div className="space-y-3">
+          <button onClick={() => setOpenId(null)} className="inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-ink min-h-[40px]"><ArrowLeft className="w-4 h-4" />Back to requests</button>
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-medium">{r.business_name}</div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                {r.full_name} · {r.email}{r.phone ? ` · ${r.phone}` : ''}
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">Ref: {r.reference_code ?? '—'} · {new Date(r.created_at).toLocaleString()}</div>
-              {(r.requested_package_id || r.requested_business_type) && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {r.requested_package_id && <span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-300">Wants package: {pkgNames[r.requested_package_id] ?? 'chosen on the website'}</span>}
-                  {r.requested_business_type && <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Type: {r.requested_business_type.replace(/_/g, ' ')}</span>}
-                </div>
-              )}
-              {r.message && <p className="text-xs text-slate-400 mt-2 italic">"{r.message}"</p>}
-              {r.decision_reason && (
-                <p className="text-xs text-slate-400 mt-2">Reason: {r.decision_reason}</p>
-              )}
-            </div>
+            <div className="min-w-0"><h2 className="font-display font-semibold text-xl break-words">{r.business_name}</h2><p className="text-sm text-slate-400 mt-0.5">Owner request{auto ? ' · created automatically' : ''}</p></div>
             <StatusBadge status={r.status} />
           </div>
+          <div className="card p-4">
+            <h3 className="text-xs uppercase tracking-wide text-slate-400 mb-1">Owner</h3>
+            {row('Name', r.full_name)}
+            {row('Email', <a className="text-field-500 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>)}
+            {row('Phone', r.phone ? <a className="text-field-500 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a> : 'Not given')}
+          </div>
+          <div className="card p-4">
+            <h3 className="text-xs uppercase tracking-wide text-slate-400 mb-1">Request</h3>
+            {row('Business', r.business_name)}
+            {row('Type', r.requested_business_type ? r.requested_business_type.replace(/_/g, ' ') : 'Not chosen')}
+            {row('Package', r.requested_package_id ? (pkgNames[r.requested_package_id] ?? 'Chosen on the website') : 'Not chosen')}
+            {row('Reference', r.reference_code ?? '—')}
+            {row('Sent', new Date(r.created_at).toLocaleString())}
+            {row('How', auto ? 'Automatic (email code verified)' : 'Needs your decision')}
+            {r.message && row('Message', <span className="whitespace-pre-line italic text-slate-300">{r.message}</span>)}
+          </div>
+          {(r.decided_at || r.decision_reason) && (
+            <div className="card p-4">
+              <h3 className="text-xs uppercase tracking-wide text-slate-400 mb-1">Decision</h3>
+              {r.decided_at && row('Decided', new Date(r.decided_at).toLocaleString())}
+              {row('By', r.decided_by ? 'You or another admin' : 'Automatic')}
+              {r.decision_reason && row('Reason', r.decision_reason)}
+            </div>
+          )}
+          <div className="card p-4">
+            <h3 className="text-xs uppercase tracking-wide text-slate-400 mb-2">Actions</h3>
           {r.status !== 'approved' && (
-            <div className="flex flex-wrap items-center gap-2 mt-3">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               {(r.status === 'rejected' || r.status === 'info_requested') && (
                 <span className="text-xs text-slate-500 w-full">
                   {r.status === 'rejected' ? 'Rejected — you can still approve this if you change your mind.' : 'Waiting on the applicant, or approve now if you have enough information.'}
@@ -173,9 +184,8 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
               <Trash2 className="w-3.5 h-3.5" /> Delete
             </button>
           </div>
+          </div>
         </div>); })()}
-        </Modal>
-      )}
 
       {reasonPromptFor && (
         <Modal onClose={() => { setReasonPromptFor(null); setReasonText(''); }}>
