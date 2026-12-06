@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers } from 'lucide-react';
+import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers, Mail, LayoutTemplate } from 'lucide-react';
 import { Card, Modal, Skeleton } from '../components/ui';
 import { askConfirm, showAlert } from '../lib/dialog';
 import { PlatformAnalytics } from '../components/PlatformAnalytics';
 import LiveBuilds from './LiveBuilds';
+import ScreenPreviews from './ScreenPreviews';
+import EmailPreviews from './EmailPreviews';
+import BackendPanel from './BackendPanel';
 
 const PROD = 'https://www.shopos.co.ke';
 const STAGING = 'https://shopos-app-staging.vercel.app';
@@ -22,7 +25,7 @@ interface Meta { version?: string; builtAt?: string; size?: number; sha256?: str
 interface Run { id: number; number: number; status: string; conclusion: string | null; at: string; url: string }
 interface Ping { url: string; ok: boolean; status: number; ms: number }
 interface LogRow { id: string; at: string; app: string; action: string; from_sha: string | null; to_sha: string | null; note: string | null }
-export type Sub = 'environments' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
+export type Sub = 'environments' | 'screens' | 'emails' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
 type Any = Record<string, any>;
 
 type Area = 'pos' | 'booking' | 'website' | 'infra';
@@ -173,7 +176,7 @@ function span(from?: string | null, to: number | string = Date.now()) {
   return `${m} min`;
 }
 const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(1)} MB` : '—');
-const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
+const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['screens', 'Sign-up screens', LayoutTemplate], ['emails', 'Emails', Mail], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
 
 
 const DEVICES: { id: string; label: string; w: number; h: number }[] = [
@@ -292,6 +295,7 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
   const [prevJob, setPrevJob] = useState<{ sha: string; url: string; state: 'starting' | 'building' | 'ready' | 'error'; msg?: string } | null>(null);
   const [access, setAccess] = useState<boolean | null>(null); const [accessBusy, setAccessBusy] = useState(false); const [capOn, setCapOn] = useState<boolean | null>(null);
   const [editId, setEditId] = useState<string | null>(null); const [editAt, setEditAt] = useState('');
+  const [envTab, setEnvTab] = useState<'overview' | 'production' | 'staging' | 'admin' | 'backend'>('overview');
   const [relTab, setRelTab] = useState<'now' | 'release' | 'changes' | 'schedule' | 'previous'>('now');
   const [chSrc, setChSrc] = useState<'web' | 'admin'>('web');
   const [appTab, setAppTab] = useState<'android' | 'desktop' | 'mac'>('android'); const [deskRuns, setDeskRuns] = useState<Run[]>([]);
@@ -642,7 +646,35 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
           );
         };
         const list = (items: Br[], empty: string) => items.length === 0 ? <p className="text-sm text-slate-500">{empty}</p> : <ul className="divide-y divide-slate-700/60">{items.map((c) => <li key={c.sha} className="py-2 text-sm"><div>{c.message}</div><div className="text-xs text-slate-500">{c.short} · {c.author ?? ''} · {when(c.date)}</div></li>)}</ul>;
+        const detail = (kind: 'production' | 'staging' | 'admin') => {
+          const cfg = kind === 'production' ? { name: 'Website & owner app (production)', url: PROD, c: web.liveCommit ?? web.main, ver: vers?.production, since: web.liveSince, repo: APP_REPO, recent: prevWeb, branch: 'main' }
+            : kind === 'staging' ? { name: 'Staging (test copy of the website & app)', url: STAGING, c: web.staging, ver: vers?.staging, since: undefined as string | undefined, repo: APP_REPO, recent: web.commits, branch: 'staging' }
+            : { name: 'Admin portal (production)', url: ADMIN, c: adm?.liveCommit ?? adm?.main, ver: vers?.admin, since: adm?.liveSince, repo: ADMIN_REPO, recent: admRecent, branch: 'main' };
+          const pg = ping(cfg.url);
+          const row = (k: string, v: ReactNode) => <div className="flex justify-between gap-3 py-1.5 text-sm"><span className="text-slate-500">{k}</span><span className="text-right min-w-0 break-words">{v}</span></div>;
+          return (<div className="space-y-3">
+            <Card className="p-4"><h3 className="font-medium mb-1">{cfg.name}</h3><div className="divide-y divide-slate-700/60">
+              {row('Address', <A href={cfg.url}>{cfg.url.replace('https://', '')}</A>)}
+              {row('Status', pg ? <Pill ok={pg.ok} text={pg.ok ? `Answering · ${pg.ms} ms` : `Not answering (${pg.status})`} /> : '—')}
+              {row('Code branch', <A href={`https://github.com/${cfg.repo}/tree/${cfg.branch}`}>{cfg.repo} · {cfg.branch}</A>)}
+              {row('Latest change', cfg.c ? cfg.c.message : '—')}
+              {row('Change id', cfg.c ? (cfg.c.url ? <A href={cfg.c.url}>{cfg.c.short}</A> : cfg.c.short) : '—')}
+              {row('Made by', cfg.c?.author ?? '—')}
+              {row('Made', cfg.c?.date ? `${when(cfg.c.date)} (${span(cfg.c.date, now)} ago)` : '—')}
+              {cfg.since && row('Live since', `${when(cfg.since)} · ${span(cfg.since, now)}`)}
+              {row('Version', cfg.ver?.version ?? '—')}
+              {row('Built', cfg.ver?.builtAt ? when(cfg.ver.builtAt) : '—')}
+              {kind === 'staging' && row('Waiting for production', web.ahead > 0 ? `${web.ahead} change${web.ahead === 1 ? '' : 's'}` : 'Nothing, same as production')}
+            </div></Card>
+            <Card className="p-4"><h3 className="font-medium text-sm mb-2">{kind === 'staging' ? 'Changes waiting on staging' : 'Recent changes'}</h3>{list(cfg.recent.slice(0, 12), 'Nothing to show.')}
+              {kind === 'staging' && web.ahead > 0 && <button onClick={() => setSub('release')} className="btn-primary text-xs mt-3 inline-flex items-center gap-1"><Rocket className="w-3 h-3" />Review and release</button>}</Card>
+          </div>);
+        };
+        const tabsBar = <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Environment sections">{([['overview', 'Overview'], ['production', 'Production'], ['staging', 'Staging'], ['admin', 'Admin'], ['backend', 'Backend']] as const).map(([id, l]) =>
+          <button key={id} role="tab" aria-selected={envTab === id} onClick={() => setEnvTab(id)} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border ${envTab === id ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{l}</button>)}</div>;
+        if (envTab !== 'overview') return <div className="space-y-3">{tabsBar}{envTab === 'backend' ? <BackendPanel supabase={supabase} /> : detail(envTab)}</div>;
         return (<div className="space-y-4">
+          {tabsBar}
           <p className="text-sm text-slate-400">Everything running right now, and what is different between staging and production, in one place. No need to open Release just to look.</p>
           <div className="grid sm:grid-cols-2 gap-3">
             <EnvCard tag="Production" tone="border-emerald-400" name="Website & owner app" url={PROD} c={web.liveCommit ?? web.main} ver={vers?.production} since={web.liveSince} />
@@ -666,6 +698,8 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
         </div>);
       })()}
 
+      {sub === 'screens' && <ScreenPreviews />}
+      {sub === 'emails' && <EmailPreviews supabase={supabase} />}
       {sub === 'builds' && <LiveBuilds supabase={supabase} />}
       {sub === 'overview' && web && <>
         <ProductCards />
