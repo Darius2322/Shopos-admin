@@ -12,6 +12,7 @@ import { AppStatusPill } from './components/AppStatusPill';
 import { ConnectionPill } from './components/ConnectionPill';
 import { supabase } from './lib/supabase';
 import { Centered } from './components/ui';
+import { MfaChallenge, MfaEnroll, mfaLevel, type MfaLevel } from './components/TwoStep';
 import Packages from './pages/Packages';
 import BusinessTypes from './pages/BusinessTypes';
 import Bookings from './pages/Bookings';
@@ -58,12 +59,13 @@ export default function App() {
   const [session, setSession] = useState<any>(null);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mfa, setMfa] = useState<MfaLevel | null>(null);
 
   useEffect(() => {
     if (!supabase) { setLoading(false); return; }
     supabase.auth.getSession().then(async ({ data }) => {
       setSession(data.session);
-      if (data.session) await checkAdmin(data.session.user.id);
+      if (data.session) { await checkAdmin(data.session.user.id); setMfa(await mfaLevel(supabase!)); }
       setLoading(false);
     });
   }, []);
@@ -88,7 +90,7 @@ export default function App() {
   const client = supabase;
   if (loading) return <Centered><p className="text-sm text-slate-400">Loading…</p></Centered>;
   if (!session) {
-    return <Login supabase={client} onSignedIn={async (uid) => { await checkAdmin(uid); setSession(await client.auth.getSession().then(r => r.data.session)); }} />;
+    return <Login supabase={client} onSignedIn={async (uid) => { await checkAdmin(uid); setMfa(await mfaLevel(client)); setSession(await client.auth.getSession().then(r => r.data.session)); }} />;
   }
   if (isAdmin === false) {
     return (
@@ -98,7 +100,11 @@ export default function App() {
       </Centered>
     );
   }
-  if (isAdmin === null) return <Centered><p className="text-sm text-slate-400">Checking access…</p></Centered>;
+  if (isAdmin === null || mfa === null) return <Centered><p className="text-sm text-slate-400">Checking access…</p></Centered>;
+  // Two-step verification is compulsory for administrators: set it up the first time, then a code every sign-in.
+  const leave = () => { void client.auth.signOut().then(() => { setSession(null); setMfa(null); }); };
+  if (mfa === 'none') return <MfaEnroll sb={client} required onDone={async () => setMfa(await mfaLevel(client))} onCancel={leave} />;
+  if (mfa === 'challenge') return <MfaChallenge sb={client} onDone={async () => setMfa(await mfaLevel(client))} onSignOut={leave} />;
 
   return <Shell supabase={client} onSignOut={() => { client.auth.signOut(); setSession(null); }} />;
 }
@@ -159,11 +165,11 @@ function PageTitle({ tab, wide }: { tab: Tab; wide: boolean }) {
   );
 }
 
-const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', gl_screens: 'screens', gl_emails: 'emails', golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
+const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
 const TAB_LABELS: Record<Tab, string> = {
-  mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments', gl_screens: 'Go live: Sign-up screens', gl_emails: 'Go live: Emails', golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Go live: Preview', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
+  mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
 };

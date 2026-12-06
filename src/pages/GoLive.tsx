@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers, Mail, LayoutTemplate } from 'lucide-react';
+import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers } from 'lucide-react';
 import { Card, Modal, Skeleton } from '../components/ui';
 import { askConfirm, showAlert } from '../lib/dialog';
 import { PlatformAnalytics } from '../components/PlatformAnalytics';
@@ -25,7 +25,7 @@ interface Meta { version?: string; builtAt?: string; size?: number; sha256?: str
 interface Run { id: number; number: number; status: string; conclusion: string | null; at: string; url: string }
 interface Ping { url: string; ok: boolean; status: number; ms: number }
 interface LogRow { id: string; at: string; app: string; action: string; from_sha: string | null; to_sha: string | null; note: string | null }
-export type Sub = 'environments' | 'screens' | 'emails' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
+export type Sub = 'environments' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
 type Any = Record<string, any>;
 
 type Area = 'pos' | 'booking' | 'website' | 'infra';
@@ -176,7 +176,7 @@ function span(from?: string | null, to: number | string = Date.now()) {
   return `${m} min`;
 }
 const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(1)} MB` : '—');
-const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['screens', 'Sign-up screens', LayoutTemplate], ['emails', 'Emails', Mail], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
+const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
 
 
 const DEVICES: { id: string; label: string; w: number; h: number }[] = [
@@ -295,6 +295,7 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
   const [prevJob, setPrevJob] = useState<{ sha: string; url: string; state: 'starting' | 'building' | 'ready' | 'error'; msg?: string } | null>(null);
   const [access, setAccess] = useState<boolean | null>(null); const [accessBusy, setAccessBusy] = useState(false); const [capOn, setCapOn] = useState<boolean | null>(null);
   const [editId, setEditId] = useState<string | null>(null); const [editAt, setEditAt] = useState('');
+  const [pvTab, setPvTab] = useState<'sites' | 'screens' | 'emails'>('sites');
   const [envTab, setEnvTab] = useState<'overview' | 'production' | 'staging' | 'admin' | 'backend'>('overview');
   const [relTab, setRelTab] = useState<'now' | 'release' | 'changes' | 'schedule' | 'previous'>('now');
   const [chSrc, setChSrc] = useState<'web' | 'admin'>('web');
@@ -698,8 +699,6 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
         </div>);
       })()}
 
-      {sub === 'screens' && <ScreenPreviews />}
-      {sub === 'emails' && <EmailPreviews supabase={supabase} />}
       {sub === 'builds' && <LiveBuilds supabase={supabase} />}
       {sub === 'overview' && web && <>
         <ProductCards />
@@ -790,7 +789,13 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
       </div>}
 
       {sub === 'safety' && <DataSafetyPanel supabase={supabase} />}
-      {sub === 'preview' && <Preview key={previewStart} start={previewStart} staging={web?.staging} live={web?.liveCommit ?? web?.main} />}
+      {sub === 'preview' && <div className="space-y-3">
+        <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Preview sections">{([['sites', 'Sites & apps'], ['screens', 'Sign-up & sign-in screens'], ['emails', 'Emails']] as const).map(([id, l]) =>
+          <button key={id} role="tab" aria-selected={pvTab === id} onClick={() => setPvTab(id)} className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border ${pvTab === id ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{l}</button>)}</div>
+        {pvTab === 'sites' && <Preview key={previewStart} start={previewStart} staging={web?.staging} live={web?.liveCommit ?? web?.main} />}
+        {pvTab === 'screens' && <ScreenPreviews />}
+        {pvTab === 'emails' && <EmailPreviews supabase={supabase} />}
+      </div>}
 
       {sub === 'links' && <Card className="p-4"><ul className="text-sm divide-y divide-slate-700/60">{([
         ['Production app', `${PROD}/`], ['Staging app', `${STAGING}/`], ['Admin portal', `${ADMIN}/`], ['Booker app page', `${PROD}/book/app`],
