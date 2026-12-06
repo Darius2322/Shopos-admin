@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2 } from 'lucide-react';
+import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers } from 'lucide-react';
 import { Card, Modal, Skeleton } from '../components/ui';
 import { askConfirm, showAlert } from '../lib/dialog';
 import { PlatformAnalytics } from '../components/PlatformAnalytics';
@@ -22,7 +22,7 @@ interface Meta { version?: string; builtAt?: string; size?: number; sha256?: str
 interface Run { id: number; number: number; status: string; conclusion: string | null; at: string; url: string }
 interface Ping { url: string; ok: boolean; status: number; ms: number }
 interface LogRow { id: string; at: string; app: string; action: string; from_sha: string | null; to_sha: string | null; note: string | null }
-export type Sub = 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
+export type Sub = 'environments' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
 type Any = Record<string, any>;
 
 type Area = 'pos' | 'booking' | 'website' | 'infra';
@@ -173,7 +173,7 @@ function span(from?: string | null, to: number | string = Date.now()) {
   return `${m} min`;
 }
 const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(1)} MB` : '—');
-const SUBS: [Sub, string, typeof Rocket][] = [['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
+const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
 
 
 const DEVICES: { id: string; label: string; w: number; h: number }[] = [
@@ -333,8 +333,13 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
   useEffect(() => { void loadHist(histApp); }, [histApp, loadHist]);
 
   const loadSched = useCallback(async () => { const { data } = await supabase.from('release_schedule').select('id, run_at, note, status, result').order('run_at', { ascending: false }).limit(10); setSched((data ?? []) as Sched[]); }, [supabase]);
+  const [admRecent, setAdmRecent] = useState<Br[]>([]);
   useEffect(() => {
-    if (sub !== 'release') return;
+    if (sub !== 'environments') return;
+    void call({ action: 'history', repo: ADMIN_REPO, app: 'admin', n: 15 }).then((h) => setAdmRecent(h.error ? [] : ((h.commits ?? []) as Br[]).filter((c) => !c.build)));
+  }, [sub, call]);
+  useEffect(() => {
+    if (sub !== 'release' && sub !== 'environments') return;
     void call({ action: 'versions' }).then((v) => { if (!v.error) setVers(v as never); });
     void loadSched();
     void call({ action: 'history', repo: APP_REPO, app: 'web', n: 40 }).then((h) => setPrevWeb(h.error ? [] : ((h.commits ?? []) as Br[]).filter((c) => !c.build && (c.parents ?? 1) <= 2)));
@@ -621,6 +626,45 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
       {err && <p className="text-sm text-rust-500">{err}</p>}
       {done && <p className="text-sm text-field-500 flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />{done}</p>}
       {loading && !web && <Skeleton rows={4} />}
+
+      {sub === 'environments' && web && (() => {
+        const ping = (u: string) => pings.find((p) => p.url.startsWith(u));
+        const EnvCard = ({ name, tag, tone, url, c, ver, since }: { name: string; tag: string; tone: string; url: string; c?: Br | null; ver?: { version: string | null; commit: string | null; builtAt: string | null } | null; since?: string }) => {
+          const pg = ping(url);
+          return (
+            <Card className={`p-4 space-y-1.5 border-l-4 ${tone}`}>
+              <div className="flex items-center justify-between gap-2 flex-wrap"><span className="text-xs uppercase tracking-wide text-slate-400">{tag}</span>{pg && <Pill ok={pg.ok} text={pg.ok ? `Answering · ${pg.ms} ms` : 'Not answering'} />}</div>
+              <div className="font-medium">{name}</div>
+              <A href={url}>{url.replace('https://', '')}</A>
+              {c ? <div className="text-sm">{c.message}<div className="text-xs text-slate-500">{c.short} · {c.author ?? ''} · {when(c.date)}</div></div> : <div className="text-xs text-slate-500">Version details not available</div>}
+              <div className="text-xs text-slate-400">{ver?.version ? `Version ${ver.version}` : ''}{ver?.builtAt ? ` · built ${when(ver.builtAt)}` : ''}{since ? `${ver?.version ? ' · ' : ''}live for ${span(since, now)}` : ''}</div>
+            </Card>
+          );
+        };
+        const list = (items: Br[], empty: string) => items.length === 0 ? <p className="text-sm text-slate-500">{empty}</p> : <ul className="divide-y divide-slate-700/60">{items.map((c) => <li key={c.sha} className="py-2 text-sm"><div>{c.message}</div><div className="text-xs text-slate-500">{c.short} · {c.author ?? ''} · {when(c.date)}</div></li>)}</ul>;
+        return (<div className="space-y-4">
+          <p className="text-sm text-slate-400">Everything running right now, and what is different between staging and production, in one place. No need to open Release just to look.</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <EnvCard tag="Production" tone="border-emerald-400" name="Website & owner app" url={PROD} c={web.liveCommit ?? web.main} ver={vers?.production} since={web.liveSince} />
+            <EnvCard tag="Staging" tone="border-sky-400" name="Test copy of the website & app" url={STAGING} c={web.staging} ver={vers?.staging} />
+            <EnvCard tag="Production" tone="border-emerald-400" name="Admin portal" url={ADMIN} c={adm?.liveCommit ?? adm?.main} ver={vers?.admin} since={adm?.liveSince} />
+            <Card className="p-4 space-y-1.5 border-l-4 border-violet-400">
+              <div className="text-xs uppercase tracking-wide text-slate-400">Backend</div>
+              <div className="font-medium">Database & server functions</div>
+              <div className="text-sm text-slate-400">One shared backend. Staging and production both use it, so database and server-function changes are live for both the moment they are applied.</div>
+            </Card>
+          </div>
+          <Card className="p-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-2"><h3 className="font-medium text-sm">Staging has, production does not</h3>{web.ahead > 0 ? <Pill ok={false} text={`${web.ahead} change${web.ahead === 1 ? '' : 's'} waiting`} /> : <Pill ok text="Same as production" />}</div>
+            {list(web.commits, 'Staging and production are the same. Nothing is waiting.')}
+            {web.ahead > 0 && <button onClick={() => setSub('release')} className="btn-primary text-xs mt-3 inline-flex items-center gap-1"><Rocket className="w-3 h-3" />Review and release</button>}
+          </Card>
+          <div className="grid md:grid-cols-2 gap-3">
+            <Card className="p-4"><h3 className="font-medium text-sm mb-2">Recently on production (website & app)</h3>{list(prevWeb.slice(0, 8), 'No history yet.')}</Card>
+            <Card className="p-4"><h3 className="font-medium text-sm mb-2">Recently on production (admin)</h3>{list(admRecent.slice(0, 8), 'No history yet.')}</Card>
+          </div>
+        </div>);
+      })()}
 
       {sub === 'builds' && <LiveBuilds supabase={supabase} />}
       {sub === 'overview' && web && <>

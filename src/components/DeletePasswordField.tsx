@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Eye, EyeOff } from 'lucide-react';
 import { describeError } from '../lib/errors';
+import { PasswordChecklist, passwordOk } from './PasswordChecklist';
 
 export function EyeInput({ value, onChange, placeholder, autoFocus, label }: { value: string; onChange: (v: string) => void; placeholder?: string; autoFocus?: boolean; label?: string }) {
   const [show, setShow] = useState(false);
@@ -24,7 +25,7 @@ export function DeletePasswordField({ supabase, value, onChange }: { supabase: S
 
   async function save() {
     setErr(null);
-    if (pw1.length < 6) { setErr('Use at least 6 characters.'); return; }
+    if (!passwordOk(pw1)) { setErr('Your new password does not meet every rule yet.'); return; }
     if (pw1 !== pw2) { setErr('The two passwords do not match.'); return; }
     setBusy(true);
     const { error } = await supabase.rpc('admin_set_delete_password', { p_new: pw1, p_current: has ? cur : null });
@@ -42,10 +43,11 @@ export function DeletePasswordField({ supabase, value, onChange }: { supabase: S
         {!has && <p className="text-xs text-slate-400">This is a separate password just for permanent deletes. You only set it once.</p>}
         {has && <EyeInput value={cur} onChange={setCur} placeholder="Current deletion password" />}
         <EyeInput value={pw1} onChange={setPw1} placeholder="New deletion password" />
+        <PasswordChecklist password={pw1} />
         <EyeInput value={pw2} onChange={setPw2} placeholder="Confirm deletion password" />
         {err && <p className="text-sm text-rose-300" role="alert">{err}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={() => void save()} disabled={busy || !pw1 || !pw2 || (has && !cur)} className="btn-primary flex-1 min-h-[40px] disabled:opacity-50">{busy ? 'Saving…' : 'Save password'}</button>
+          <button type="button" onClick={() => void save()} disabled={busy || !passwordOk(pw1) || !pw2 || (has && !cur)} className="btn-primary flex-1 min-h-[40px] disabled:opacity-50">{busy ? 'Saving…' : 'Save password'}</button>
           {has && <button type="button" onClick={() => { setChanging(false); setErr(null); }} className="btn-secondary flex-1">Cancel</button>}
         </div>
       </div>

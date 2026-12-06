@@ -1,3 +1,5 @@
+import { PasswordChecklist, passwordOk } from '../components/PasswordChecklist';
+import { EyeInput } from '../components/DeletePasswordField';
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Save, KeyRound } from 'lucide-react';
@@ -97,7 +99,7 @@ function ChangePasswordCard({ supabase }: { supabase: SupabaseClient }) {
 
   async function submit() {
     setError(null); setSuccess(false);
-    if (newPassword.length < 8) { setError('New password must be at least 8 characters'); return; }
+    if (!passwordOk(newPassword)) { setError('Your new password does not meet every rule below yet.'); return; }
     if (newPassword !== confirmPassword) { setError("New passwords don't match"); return; }
     setBusy(true);
     try {
@@ -126,14 +128,17 @@ function ChangePasswordCard({ supabase }: { supabase: SupabaseClient }) {
       <h2 className="font-display font-semibold text-lg mb-1 flex items-center gap-1.5"><KeyRound className="w-4 h-4" /> Change password</h2>
       <p className="text-xs text-slate-400 mb-3">Your own admin account's sign-in password.</p>
       <Card className="space-y-3">
-        <input className="input" type="password" placeholder="Current password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="current-password" />
-        <input className="input" type="password" placeholder="New password (min 8 characters)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} />
-        <input className="input" type="password" placeholder="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" />
+        <EyeInput value={currentPassword} onChange={setCurrentPassword} placeholder="Current password" />
+        <EyeInput value={newPassword} onChange={setNewPassword} placeholder="New password" />
+        <PasswordChecklist password={newPassword} />
+        <EyeInput value={confirmPassword} onChange={setConfirmPassword} placeholder="Confirm new password" />
+        {confirmPassword && newPassword !== confirmPassword && <p className="text-xs text-rose-400">The two passwords do not match yet.</p>}
+        {confirmPassword && newPassword === confirmPassword && <p className="text-xs text-emerald-400">Both passwords match.</p>}
         {error && <p className="text-sm text-rust-500">{error}</p>}
         {success && <p className="text-sm text-field-600">Password changed.</p>}
         <button
           onClick={submit}
-          disabled={busy || !currentPassword || newPassword.length < 8 || !confirmPassword}
+          disabled={busy || !currentPassword || !passwordOk(newPassword) || newPassword !== confirmPassword}
           className="btn-primary w-full"
         >
           {busy ? 'Changing…' : 'Change password'}
