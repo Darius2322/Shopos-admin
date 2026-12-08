@@ -12,8 +12,8 @@ interface Overview {
   tables: TableRow[];
 }
 
-type Sub = 'overview' | 'perbiz' | 'capacity' | 'health' | 'actions' | 'details';
-const SUBS: [Sub, string][] = [['overview', 'Overview'], ['perbiz', 'Per business'], ['capacity', 'Capacity'], ['health', 'Health'], ['actions', 'Quick actions'], ['details', 'Details']];
+type Sub = 'overview' | 'perbiz' | 'capacity' | 'health' | 'events' | 'actions' | 'details';
+const SUBS: [Sub, string][] = [['overview', 'Overview'], ['perbiz', 'Per business'], ['capacity', 'Capacity'], ['health', 'Health'], ['events', 'Events'], ['actions', 'Quick actions'], ['details', 'Details']];
 
 const bytes = (b: number) => b >= 1073741824 ? `${(b / 1073741824).toFixed(2)} GB` : b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${Math.round(b)} B`;
 const num = (v: number) => Math.floor(v).toLocaleString();
@@ -25,6 +25,43 @@ function Meter({ pct }: { pct: number }) {
 }
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return <div className="rounded-xl bg-slate-800/70 p-3 min-w-0"><div className="text-[11px] text-slate-400">{label}</div><div className="text-xl font-semibold tnum mt-0.5 break-words">{value}</div>{sub && <div className="text-[11px] text-slate-500 mt-0.5">{sub}</div>}</div>;
+}
+
+type EvKind = 'app' | 'errors' | 'migrations';
+interface Ev { at: string | null; level: string; source: string; kind: string; message: string; path?: string | null; app_version?: string | null; version?: string }
+/** Events: buttons that show what has been happening in the database and app, newest first. */
+function EventsPanel({ supabase }: { supabase: SupabaseClient }) {
+  const [kind, setKind] = useState<EvKind>('app');
+  const [rows, setRows] = useState<Ev[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const load = useCallback(async (k: EvKind) => {
+    setKind(k); setRows(null); setErr(null);
+    const { data, error } = await supabase.rpc('admin_db_events', { p_kind: k, p_limit: 150 });
+    if (error) setErr(friendlyError(error, 'Could not load events.')); else setRows((data ?? []) as Ev[]);
+  }, [supabase]);
+  useEffect(() => { void load('app'); }, [load]);
+  const BTN: [EvKind, string][] = [['app', 'App events'], ['errors', 'Errors only'], ['migrations', 'Database changes']];
+  const shown = (rows ?? []).filter((r) => !q || `${r.message} ${r.source} ${r.kind} ${r.path ?? ''}`.toLowerCase().includes(q.toLowerCase()));
+  const tone = (l: string) => /error|fatal|critical/.test(l) ? 'text-red-400' : /warn/.test(l) ? 'text-amber-400' : 'text-slate-400';
+  return (
+    <Card className="p-4 space-y-3">
+      <div className="flex flex-wrap gap-2">{BTN.map(([k, l]) => <button key={k} onClick={() => void load(k)} className={`text-sm px-3.5 min-h-[36px] rounded-full ${kind === k ? 'bg-field-600 text-white' : 'bg-slate-800 text-slate-300'}`}>{l}</button>)}
+        <button onClick={() => void load(kind)} className="btn-secondary inline-flex items-center gap-1.5 text-xs min-h-[36px] px-3"><RefreshCw className="w-3.5 h-3.5" />Refresh</button></div>
+      <input className="input w-full" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter these events" />
+      <ErrorText>{err}</ErrorText>
+      {rows === null && !err && <Skeleton rows={3} />}
+      {rows && shown.length === 0 && <p className="text-sm text-slate-500">Nothing to show.</p>}
+      <ul className="divide-y divide-slate-700/60 text-sm">
+        {shown.map((r, i) => (
+          <li key={i} className="py-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 text-xs"><span className={`font-semibold uppercase ${tone(r.level)}`}>{r.level}</span><span className="text-slate-400">{r.source}{r.kind ? ` · ${r.kind}` : ''}</span><span className="text-slate-500 ml-auto">{r.at ? new Date(r.at).toLocaleString() : r.version ?? ''}</span></div>
+            <div className="break-words">{r.message}</div>
+            {(r.path || r.app_version) && <div className="text-xs text-slate-500">{[r.path, r.app_version && `v${r.app_version}`].filter(Boolean).join(' · ')}</div>}
+          </li>))}
+      </ul>
+    </Card>
+  );
 }
 
 /** Database: how full it is, how many more businesses and transactions fit, health, safe maintenance jobs and table details.
@@ -65,7 +102,8 @@ export default function DatabasePage({ supabase }: { supabase: SupabaseClient })
           {sub === 'capacity' && <Capacity d={data} supabase={supabase} onChanged={load} />}
           {sub === 'health' && <Health d={data} />}
           {sub === 'actions' && <Actions d={data} supabase={supabase} onDone={load} />}
-          {sub === 'details' && <Details d={data} />}
+          {sub === 'events' && <EventsPanel supabase={supabase} />}
+      {sub === 'details' && <Details d={data} />}
         </>
       )}
     </div>
