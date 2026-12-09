@@ -204,7 +204,7 @@ const dur = incLen;
 /** Uptime and downtime of every part of ShopOS, and the switch for the public status page on the main website. view: uptime | log | page */
 interface FeatureRow { key: string; label: string; enabled: boolean; note: string | null }
 /** On/off switches for each feature on the public Status page. Off shows "Switched off" (with your note) to visitors. */
-function FeatureSwitches() {
+function FeatureSwitches({ supabase }: { supabase: SupabaseClient }) {
   const [rows, setRows] = useState<FeatureRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -282,7 +282,7 @@ export default function Status({ supabase, view }: { supabase: SupabaseClient; v
   if (view === 'page') {
     return (
       <div className="space-y-4 max-w-xl">
-        <FeatureSwitches />
+        <FeatureSwitches supabase={supabase} />
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
