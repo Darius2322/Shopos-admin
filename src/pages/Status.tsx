@@ -202,6 +202,41 @@ function HoursChart({ hours, compKey }: { hours: Hour[]; compKey: string }) {
 const dur = incLen;
 
 /** Uptime and downtime of every part of ShopOS, and the switch for the public status page on the main website. view: uptime | log | page */
+interface FeatureRow { key: string; label: string; enabled: boolean; note: string | null }
+/** On/off switches for each feature on the public Status page. Off shows "Switched off" (with your note) to visitors. */
+function FeatureSwitches() {
+  const [rows, setRows] = useState<FeatureRow[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const load = async () => {
+    const { data, error } = await supabase.rpc('admin_status_features');
+    if (error) setErr(describeError(error, 'Could not load the features.')); else { setErr(null); setRows((data ?? []) as FeatureRow[]); }
+  };
+  useEffect(() => { void load(); }, []);
+  const set = async (r: FeatureRow, enabled: boolean, note: string | null) => {
+    setBusyKey(r.key);
+    const { error } = await supabase.rpc('admin_set_status_feature', { p_key: r.key, p_enabled: enabled, p_note: note });
+    setBusyKey(null);
+    if (error) setErr(describeError(error, 'Could not save that change.')); else { setErr(null); setRows((cur) => (cur ?? []).map((x) => x.key === r.key ? { ...x, enabled, note } : x)); }
+  };
+  return (
+    <Card className="p-4 space-y-3">
+      <div><p className="font-medium">Features on the status page</p><p className="text-xs text-slate-400">Switch a feature off to show visitors "Switched off". Add a short note if you like. It saves when you click away.</p></div>
+      <ErrorText>{err}</ErrorText>
+      {rows === null && !err && <Skeleton rows={3} />}
+      <ul className="divide-y divide-slate-700/60">
+        {(rows ?? []).map((r) => (
+          <li key={r.key} className="py-2.5 flex flex-wrap items-center gap-3">
+            <span className="flex-1 min-w-[10rem] text-sm">{r.label}</span>
+            <input className="input flex-[2] min-w-[10rem] text-sm" placeholder="Note (optional)" defaultValue={r.note ?? ''} maxLength={120} onBlur={(e) => { const v = e.target.value.trim(); if (v !== (r.note ?? '')) void set(r, r.enabled, v || null); }} />
+            <button role="switch" aria-checked={r.enabled} aria-label={`${r.label} on the status page`} disabled={busyKey === r.key} onClick={() => void set(r, !r.enabled, r.note)}
+              className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${r.enabled ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`absolute top-0.5 w-6 h-6 rounded-full bg-white transition-all ${r.enabled ? 'left-[1.4rem]' : 'left-0.5'}`} /></button>
+          </li>))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function Status({ supabase, view }: { supabase: SupabaseClient; view: 'uptime' | 'log' | 'page' }) {
   const [o, setO] = useState<Overview | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -247,6 +282,7 @@ export default function Status({ supabase, view }: { supabase: SupabaseClient; v
   if (view === 'page') {
     return (
       <div className="space-y-4 max-w-xl">
+        <FeatureSwitches />
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
