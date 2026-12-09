@@ -282,6 +282,84 @@ function Details({ d }: { d: Overview }) {
 interface BizUsage { id: string; name: string; status: string; created_at: string; rows: number; bytes: number; top: { table: string; rows: number; bytes: number }[] }
 interface Usage { businesses: BizUsage[]; db_bytes: number; limit_bytes: number; free_bytes: number; scoped_bytes: number; shared_bytes: number }
 
+interface BizFull {
+  business: Record<string, string | number | boolean | null>;
+  tables: { table: string; rows: number; bytes: number; last_at: string | null }[];
+  staff: { name: string | null; role: string | null; status: string | null; last_login_at: string | null }[];
+}
+const when = (iso: unknown) => (typeof iso === 'string' && iso ? new Date(iso).toLocaleString() : 'Never');
+/** A whole page for one business: who they are, how much space they use, every table, and their team. Opens in place of the list, with a Back button. */
+function BusinessFull({ supabase, b, dbBytes, onBack }: { supabase: SupabaseClient; b: BizUsage; dbBytes: number; onBack: () => void }) {
+  const [d, setD] = useState<BizFull | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void supabase.rpc('admin_db_business_detail', { p_id: b.id }).then(({ data, error }) => {
+      if (!live) return;
+      if (error) setErr(friendlyError(error, 'Could not load this business.')); else setD(data as BizFull);
+    });
+    return () => { live = false; };
+  }, [supabase, b.id]);
+  const biz = d?.business;
+  const facts: [string, string][] = biz ? [
+    ['Status', String(biz.status ?? '').replace(/_/g, ' ') || 'Unknown'],
+    ['Type', String(biz.business_type ?? 'Not set')],
+    ['Phone', String(biz.phone ?? 'Not set')],
+    ['Email', String(biz.email ?? 'Not set')],
+    ['Address', String(biz.address ?? 'Not set')],
+    ['Currency', String(biz.currency ?? 'Not set')],
+    ['Joined', when(biz.created_at)],
+    ['Last active', `${when(biz.last_active_at)}${biz.last_activity_kind ? ` (${biz.last_activity_kind})` : ''}`],
+    ['Branches', biz.branches_enabled ? `On, up to ${biz.branch_limit ?? 'unlimited'}` : 'Off'],
+    ['Set-up finished', biz.onboarding_completed ? 'Yes' : 'No'],
+    ['Plan expires', biz.activation_expires_at ? when(biz.activation_expires_at) : 'Not set'],
+    ['Paused', biz.paused_at ? `${when(biz.paused_at)}${biz.pause_reason ? `: ${biz.pause_reason}` : ''}` : 'No'],
+    ['Link name', String(biz.slug ?? 'Not set')],
+  ] : [];
+  return (
+    <div className="space-y-4">
+      <button onClick={onBack} className="btn-secondary inline-flex items-center gap-1.5 text-sm min-h-[40px] px-3">← Back to all businesses</button>
+      <Card className="space-y-1">
+        <h2 className="font-display text-xl font-semibold break-words">{b.name}</h2>
+        <p className="text-xs text-slate-400">{bytes(b.bytes)} used · {num(b.rows)} records · {dbBytes ? ((b.bytes / dbBytes) * 100).toFixed(1) : '0'}% of the database</p>
+      </Card>
+      <ErrorText>{err}</ErrorText>
+      {!d && !err && <Skeleton rows={4} />}
+      {d && (
+        <>
+          <Card className="space-y-2">
+            <div className="text-sm font-medium">Business details</div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+              {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-[11px] text-slate-400">{k}</dt><dd className="break-words">{v}</dd></div>)}
+            </dl>
+          </Card>
+          <Card className="space-y-2">
+            <div className="text-sm font-medium">Team ({d.staff.length})</div>
+            {d.staff.length === 0 ? <p className="text-xs text-slate-500">No team members found.</p> : (
+              <ul className="divide-y divide-slate-800 text-sm">
+                {d.staff.map((m, i) => <li key={i} className="py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5"><span className="min-w-0 truncate">{m.name || 'Unnamed'} <span className="text-xs text-slate-400">· {m.role ?? 'staff'}{m.status && m.status !== 'active' ? ` · ${m.status}` : ''}</span></span><span className="text-xs text-slate-500">Last sign-in: {when(m.last_login_at)}</span></li>)}
+              </ul>
+            )}
+          </Card>
+          <Card className="space-y-2">
+            <div className="text-sm font-medium">Where the space goes ({d.tables.length} tables)</div>
+            {d.tables.length === 0 ? <p className="text-xs text-slate-500">No records yet.</p> : (
+              <ul className="divide-y divide-slate-800 text-sm">
+                {d.tables.map((t) => (
+                  <li key={t.table} className="py-2">
+                    <div className="flex justify-between gap-3"><span className="font-mono text-xs truncate">{t.table}</span><span className="tnum text-xs text-slate-300 shrink-0">{num(t.rows)} rows · {bytes(t.bytes)}</span></div>
+                    <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-1"><div className="h-full rounded-full bg-gradient-to-r from-teal-600 to-teal-400" style={{ width: `${b.bytes ? Math.min(100, (t.bytes / b.bytes) * 100) : 0}%`, minWidth: 4 }} /></div>
+                    {t.last_at && <p className="text-[11px] text-slate-500 mt-0.5">Latest record: {when(t.last_at)}</p>}
+                  </li>))}
+              </ul>
+            )}
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** How much of the database each business is using, how fast it is growing, and a rough guide to how many more businesses fit.
  * Sizes are the real stored row sizes per business plus 35% for indexes, so they are estimates, not exact bytes. */
 function PerBusiness({ supabase }: { supabase: SupabaseClient }) {
@@ -305,6 +383,8 @@ function PerBusiness({ supabase }: { supabase: SupabaseClient }) {
   }, [u]);
   if (err) return <Card><ErrorText>{err}</ErrorText></Card>;
   if (!u || !calc) return <Skeleton />;
+  const openBiz = open ? u.businesses.find((x) => x.id === open) : null;
+  if (openBiz) return <BusinessFull supabase={supabase} b={openBiz} dbBytes={u.db_bytes} onBack={() => setOpen(null)} />;
   const max = Math.max(1, ...u.businesses.map((b) => b.bytes));
   const shown = u.businesses.filter((b) => b.name.toLowerCase().includes(q.trim().toLowerCase()));
   const scenarios = [1, 5, 20, 50];
@@ -329,16 +409,11 @@ function PerBusiness({ supabase }: { supabase: SupabaseClient }) {
         {shown.length === 0 && <Card><p className="text-sm text-slate-500 text-center">No business matches.</p></Card>}
         {shown.map((b) => (
           <Card key={b.id} className="space-y-2">
-            <button onClick={() => setOpen(open === b.id ? null : b.id)} className="w-full text-left" aria-expanded={open === b.id}>
+            <button onClick={() => setOpen(b.id)} className="w-full text-left" aria-label={`Open ${b.name}`}>
               <div className="flex items-baseline justify-between gap-3"><span className="font-medium truncate">{b.name}</span><span className="tnum text-sm shrink-0">{bytes(b.bytes)}</span></div>
               <div className="h-2 rounded-full bg-slate-800 overflow-hidden mt-1.5"><div className="h-full rounded-full bg-gradient-to-r from-teal-600 to-teal-400" style={{ width: `${(b.bytes / max) * 100}%`, minWidth: b.bytes ? 6 : 0 }} /></div>
               <p className="text-[11px] text-slate-500 mt-1">{num(b.rows)} records · {u.db_bytes ? ((b.bytes / u.db_bytes) * 100).toFixed(1) : '0'}% of the database · since {new Date(b.created_at).toLocaleDateString()} · {b.status.replace(/_/g, ' ')}</p>
             </button>
-            {open === b.id && (b.top.length === 0 ? <p className="text-xs text-slate-500">No records yet.</p> : (
-              <ul className="text-xs divide-y divide-slate-800 border-t border-slate-800">
-                {b.top.map((t) => <li key={t.table} className="py-1.5 flex justify-between gap-3"><span className="font-mono">{t.table}</span><span className="text-slate-400 tnum">{num(t.rows)} rows · {bytes(t.bytes)}</span></li>)}
-              </ul>
-            ))}
           </Card>
         ))}
       </div>

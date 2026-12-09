@@ -64,7 +64,7 @@ interface SidebarProps {
 interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
-  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', { id: 'bookapp', label: 'Booking app', icon: CalendarCheck, tabs: ['bookings', 'businesstypes'] }, 'branches', 'softdelete'] },
+  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
   { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages'] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
@@ -72,7 +72,7 @@ const GROUPS: Group[] = [
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_history', 'gl_builds', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_apps', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', { id: 'tools', label: 'Tools', icon: Terminal, tabs: ['database', 'assistant', { id: 'watch', label: 'Watching', icon: Radio, tabs: ['live', 'monitor', 'audit'] }] }, 'settings'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
@@ -91,50 +91,41 @@ export function pathFor(t: Tab): { crumbs: string[]; title: string } | null {
 const iconOf = (t: Tab) => TABS.find(([k]) => k === t)![2];
 
 function NavList({ tab, onSelect, badges }: { tab: Tab; onSelect: (tab: Tab) => void; badges: Badges }) {
-  const [open, setOpen] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem('shopos-admin-groups') ?? '{}'); } catch { return {}; }
-  });
+  // One section open at a time, so the list stays short and easy to scan. The section holding the current page opens by itself.
+  const groupOf = (t: Tab) => GROUPS.find((g) => flat(g).includes(t))?.id ?? null;
+  const [openId, setOpenId] = useState<string | null>(() => groupOf(tab));
   const [sound, setSound] = useState(soundOn());
-  useEffect(() => { try { localStorage.setItem('shopos-admin-groups', JSON.stringify(open)); } catch { /* ignore */ } }, [open]);
-  // A group is open if you opened it, or if the page you are on lives inside it.
-  const isOpen = (g: Group) => open[g.id] ?? flat(g).includes(tab);
-  const render = (g: Group, depth: number) => {
-    const GIcon = g.icon; const expanded = isOpen(g); const inside = flat(g).includes(tab);
-    return (
-      <div key={g.id}>
-        <button
-          onClick={() => setOpen({ ...open, [g.id]: !expanded })}
-          aria-expanded={expanded}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-card text-left hover:bg-slate-800 ${depth === 0 ? 'text-xs font-semibold uppercase tracking-wide' : 'text-sm font-medium'} ${inside ? 'text-ink' : 'text-slate-400'}`}
-        >
-          <GIcon className="w-4 h-4 shrink-0" /> <span className="flex-1 truncate">{g.label}</span>
-          {!expanded && <BadgeDot n={groupCount(badges, flat(g))} />}
-          <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />
-        </button>
-        {expanded && (
-          <div className="ml-3 pl-2 border-l border-slate-700 space-y-0.5 mt-0.5">
-            {g.tabs.map((n) => {
-              if (isGroup(n)) return render(n, depth + 1);
-              const Icon = iconOf(n);
-              return (
-                <button key={n} onClick={() => onSelect(n)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-card text-sm font-medium text-left ${tab === n ? 'bg-field-600 text-paper' : 'text-slate-400 hover:bg-slate-800 hover:text-ink'}`}>
-                  <Icon className="w-4 h-4 shrink-0" /> <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  };
+  useEffect(() => { setOpenId(groupOf(tab)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [tab]);
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-      {GROUPS.map((g) => render(g, 0))}
-      <button
-        onClick={() => { const next = !sound; setSound(next); setSoundOn(next); if (next) chime(); }}
-        className="w-full flex items-center gap-2.5 px-3 py-2 mt-2 rounded-card text-xs text-slate-400 hover:bg-slate-800 text-left"
-      >
+    <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1" aria-label="Main menu">
+      {GROUPS.map((g) => {
+        const GIcon = g.icon; const expanded = openId === g.id; const inside = flat(g).includes(tab);
+        return (
+          <div key={g.id} className={`rounded-xl ${expanded ? 'bg-slate-800/40' : ''}`}>
+            <button onClick={() => setOpenId(expanded ? null : g.id)} aria-expanded={expanded}
+              className={`w-full flex items-center gap-3 px-3 h-11 rounded-xl text-left text-sm font-semibold transition-colors hover:bg-slate-800 ${inside ? 'text-ink' : 'text-slate-300'}`}>
+              <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${inside ? 'bg-field-600 text-paper' : 'bg-slate-800 text-slate-400'}`}><GIcon className="w-4 h-4" /></span>
+              <span className="flex-1 truncate">{g.label}</span>
+              {!expanded && <BadgeDot n={groupCount(badges, flat(g))} />}
+              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+            </button>
+            {expanded && (
+              <ul className="pb-1.5 pl-[2.6rem] pr-1 space-y-0.5">
+                {flat(g).map((n) => (
+                  <li key={n}>
+                    <button onClick={() => onSelect(n)} aria-current={tab === n ? 'page' : undefined}
+                      className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-ink'}`}>
+                      <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+      <button onClick={() => { const next = !sound; setSound(next); setSoundOn(next); if (next) chime(); }}
+        className="w-full flex items-center gap-2.5 px-3 h-10 mt-2 rounded-xl text-xs text-slate-400 hover:bg-slate-800 text-left">
         {sound ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />} Alert sound: {sound ? 'on' : 'off'}
       </button>
     </nav>

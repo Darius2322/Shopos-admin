@@ -35,6 +35,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   const [lastAt, setLastAt] = useState<number>(0);
   const [mode, setMode] = useState<string>('exact');
   const [flash, setFlash] = useState<string | null>(null);
+  const [show, setShow] = useState<'all' | 'failed'>('all');
   const prev = useRef<Map<number, Kind>>(new Map());
 
   const load = useCallback(async () => {
@@ -57,6 +58,8 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const curProdId = rows?.find((r) => kindOf(r) === 'ready' && /production/i.test(r.environment))?.id;
   const curStageId = rows?.find((r) => kindOf(r) === 'ready' && !/production/i.test(r.environment))?.id;
+  const failedCount = (rows ?? []).filter((r) => ['failed', 'blocked'].includes(kindOf(r))).length;
+  const shown = (rows ?? []).filter((r) => show === 'all' || ['failed', 'blocked'].includes(kindOf(r)));
   const active = !!rows?.some((r) => ['queued', 'building'].includes(kindOf(r)));
   const recent = !!rows?.[0] && now - new Date(rows[0].created_at).getTime() < 180000;
   useEffect(() => {
@@ -91,8 +94,16 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
         {([['bg-amber-400', 'Building now'], ['bg-emerald-400', 'Live in production'], ['bg-sky-400', 'Current on staging'], ['bg-rose-400', 'Failed or blocked'], ['bg-slate-500', 'Older or replaced']] as const).map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${c}`} />{l}</span>)}
       </div>}
 
+      {rows && rows.length > 0 && (
+        <div className="flex gap-1 p-1 rounded-card bg-slate-800/70 w-fit" role="tablist" aria-label="Which builds to show">
+          {([['all', `All builds (${rows.length})`], ['failed', `Failed (${failedCount})`]] as const).map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={show === k} onClick={() => setShow(k)} className={`px-3 min-h-[36px] rounded-card text-sm font-medium ${show === k ? (k === 'failed' ? 'bg-rose-500/25 text-rose-200' : 'bg-slate-700 text-ink') : 'text-slate-400 hover:text-ink'}`}>{l}</button>
+          ))}
+        </div>
+      )}
+      {rows && show === 'failed' && shown.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No failed builds in the latest {rows.length}. 🎉</Card>}
       <div className="space-y-2.5">
-        {rows?.map((r) => {
+        {shown.map((r) => {
           const k = kindOf(r); const base = META[k];
           const isProdRow = /production/i.test(r.environment);
           const role: 'prod' | 'stage' | null = k === 'ready' ? (r.id === curProdId ? 'prod' : r.id === curStageId ? 'stage' : null) : null;
