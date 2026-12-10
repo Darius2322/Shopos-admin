@@ -4,7 +4,7 @@ import { Card } from '../components/ui';
 
 const ENVS = { staging: 'https://shopos-app-staging.vercel.app', prod: 'https://www.shopos.co.ke' } as const;
 const WIZ = ['Permissions', 'Business profile', 'Branches', 'Team', 'Products', 'Loyalty', 'Theme'];
-const SCREENS: { id: string; group: string; label: string; note: string }[] = [
+const SCREENS: { id: string; group: string; label: string; note: string; path?: string }[] = [
   { id: 'signup-details', group: 'Owner sign-up', label: '1. Your details', note: 'The first form: name, email, phone, business, town, package.' },
   { id: 'signup-code', group: 'Owner sign-up', label: '2. Enter the code (OTP)', note: 'Type any 6 digits to continue. Type 000000 to see the wrong-code message.' },
   { id: 'signup-password', group: 'Owner sign-up', label: '3. Set a password', note: 'Live password checklist and strength meter.' },
@@ -17,8 +17,22 @@ const SCREENS: { id: string; group: string; label: string; note: string }[] = [
   { id: 'forgot', group: 'Sign in & recovery', label: 'Forgot password', note: 'Where a user asks for a reset link.' },
   { id: 'restore', group: 'Sign in & recovery', label: 'Restore a shop on a new device', note: 'Bring a shop back onto another phone or computer.' },
   { id: 'status', group: 'Sign in & recovery', label: 'Check application status', note: 'Where an applicant looks up their request.' },
+  { id: 'link-show', group: 'Sign in & recovery', label: 'Link a device: show a code', note: 'A computer shows a code for a phone to scan.' },
+  { id: 'link-scan', group: 'Sign in & recovery', label: 'Link a device: scan a code', note: 'A phone scans the code from a computer.' },
   { id: 'register', group: 'Sign in & recovery', label: 'Register page (as users see it)', note: 'The register screen reached from Sign in.' },
   ...WIZ.map((w, i) => ({ id: `wizard-${i + 1}`, group: 'Setup wizard (after sign-up)', label: `${i + 1}. ${w}`, note: 'Drawn with sample shop data. The real wizard opens right after a new shop is activated.' })),
+  { id: 'site-home', group: 'Public website', label: 'Home page', note: 'The landing page visitors see first.', path: '/home' },
+  { id: 'site-features', group: 'Public website', label: 'Features', note: 'What ShopOS does, step by step, with pictures.', path: '/features' },
+  { id: 'site-services', group: 'Public website', label: 'Services', note: 'What is included.', path: '/services' },
+  { id: 'site-packages', group: 'Public website', label: 'Packages', note: 'Plans and prices.', path: '/packages' },
+  { id: 'site-about', group: 'Public website', label: 'About', note: 'Who is behind ShopOS.', path: '/about' },
+  { id: 'site-contact', group: 'Public website', label: 'Contact', note: 'How to reach support.', path: '/contact' },
+  { id: 'site-status', group: 'Public website', label: 'Status page', note: 'Live uptime and the features board.', path: '/status' },
+  { id: 'site-download', group: 'Public website', label: 'Download the app', note: 'Owner app and admin app downloads.', path: '/download' },
+  { id: 'site-privacy', group: 'Public website', label: 'Privacy policy', note: 'The policy Google reads for sign-in.', path: '/privacy' },
+  { id: 'site-terms', group: 'Public website', label: 'Terms of service', note: 'The terms visitors accept.', path: '/terms' },
+  { id: 'site-reviews', group: 'Public website', label: 'Reviews', note: 'What customers say.', path: '/reviews' },
+  { id: 'site-book', group: 'Public website', label: 'Online booking home', note: 'Where customers find and book a business.', path: '/book' },
   { id: 'twostep-enroll', group: 'Two-step verification', label: 'Set up (scan the QR)', note: 'Admins must do this. Everyone else can choose to.' },
   { id: 'twostep-challenge', group: 'Two-step verification', label: 'Enter the 6-digit code', note: 'Shown at sign-in to anyone who turned it on.' },
   { id: 'twostep-settings', group: 'Two-step verification', label: 'Security page card', note: 'How it looks in a shop owner’s Security page, marked Recommended.' },
@@ -30,10 +44,10 @@ export default function ScreenPreviews() {
   const [i, setI] = useState(0);
   const [n, setN] = useState(0);
   const s = SCREENS[i];
-  const url = `${ENVS[env]}/preview?screen=${s.id}`;
+  const url = s.path ? `${ENVS[env]}${s.path}` : `${ENVS[env]}/preview?screen=${s.id}`;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-400">See the sign-up, sign-in, setup wizard and two-step screens without creating an account. Nothing is saved and no email is sent.</p>
+      <p className="text-sm text-slate-400">See the sign-up, sign-in, setup wizard, two-step and public website pages without creating an account. Nothing is saved and no email is sent.</p>
       <div className="flex flex-wrap gap-2 items-center">
         {(['staging', 'prod'] as const).map((e) => <button key={e} onClick={() => setEnv(e)} className={`px-3 py-1.5 rounded-full text-xs font-medium border ${env === e ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{e === 'staging' ? 'Staging' : 'Production'}</button>)}
         <button onClick={() => setN(n + 1)} className="btn-secondary text-xs inline-flex items-center gap-1"><RefreshCw className="w-3 h-3" />Reload</button>
