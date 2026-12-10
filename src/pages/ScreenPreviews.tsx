@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, RefreshCw, ExternalLink, Smartphone, Tablet, Laptop, Monitor } from 'lucide-react';
 import { Card } from '../components/ui';
 
 const ENVS = { staging: 'https://shopos-app-staging.vercel.app', prod: 'https://www.shopos.co.ke' } as const;
@@ -45,11 +45,46 @@ const SCREENS: { id: string; group: string; label: string; note: string; path?: 
   { id: 'twostep-settings', group: 'Two-step verification', label: 'Security page card', note: 'How it looks in a shop owner’s Security page, marked Recommended.' },
 ];
 
+const SIZES = [
+  { id: 'phone', label: 'Phone', w: 390, h: 760, I: Smartphone },
+  { id: 'small', label: 'Small phone', w: 360, h: 640, I: Smartphone },
+  { id: 'tablet', label: 'Tablet', w: 768, h: 1024, I: Tablet },
+  { id: 'landscape', label: 'Tablet sideways', w: 1024, h: 768, I: Tablet },
+  { id: 'laptop', label: 'Laptop', w: 1280, h: 800, I: Laptop },
+  { id: 'desktop', label: 'Desktop', w: 1536, h: 900, I: Monitor },
+] as const;
+
+/** Draws the page at its real size, then shrinks the picture to fit the space so nothing needs scrolling sideways. */
+function Frame({ src, title, w, h }: { src: string; title: string; w: number; h: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [avail, setAvail] = useState(0);
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const read = () => setAvail(el.clientWidth);
+    read();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
+    ro?.observe(el); window.addEventListener('resize', read);
+    return () => { ro?.disconnect(); window.removeEventListener('resize', read); };
+  }, []);
+  const k = avail > 0 ? Math.min(1, (avail - 8) / w) : 1;
+  const round = w <= 420 ? 28 : 14;
+  return (
+    <div ref={box} className="w-full">
+      <div className="mx-auto border-4 border-slate-700 overflow-hidden bg-white" style={{ width: w * k + 8, height: h * k + 8, borderRadius: round }}>
+        <iframe src={src} title={title} className="border-0 origin-top-left" style={{ width: w, height: h, transform: `scale(${k})` }} />
+      </div>
+      <p className="text-center text-[11px] text-slate-500 mt-1">{w} × {h}{k < 1 ? ` · shown at ${Math.round(k * 100)}%` : ''}</p>
+    </div>
+  );
+}
+
 /** Walks through the sign-up screens using demo data. Nothing is created and no email is sent. */
 export default function ScreenPreviews() {
   const [env, setEnv] = useState<keyof typeof ENVS | 'both'>('staging');
   const [i, setI] = useState(0);
   const [n, setN] = useState(0);
+  const [size, setSize] = useState<(typeof SIZES)[number]['id']>('phone');
+  const dev = SIZES.find((x) => x.id === size) ?? SIZES[0];
   const s = SCREENS[i];
   const urlFor = (e: keyof typeof ENVS) => (s.path ? `${ENVS[e]}${s.path}` : `${ENVS[e]}/preview?screen=${s.id}`);
   const url = urlFor(env === 'both' ? 'staging' : env);
@@ -58,6 +93,10 @@ export default function ScreenPreviews() {
       <p className="text-sm text-slate-400">See the sign-up, sign-in, setup wizard, two-step and public website pages without creating an account. Nothing is saved and no email is sent.</p>
       <div className="flex flex-wrap gap-2 items-center">
         {(['staging', 'prod', 'both'] as const).map((e) => <button key={e} onClick={() => setEnv(e)} className={`px-3 py-1.5 rounded-full text-xs font-medium border ${env === e ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{e === 'staging' ? 'Staging' : e === 'prod' ? 'Production' : 'Side by side'}</button>)}
+        <span className="hidden sm:inline-block w-px h-5 bg-slate-700 mx-1" aria-hidden="true" />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Screen size">
+          {SIZES.map((x) => <button key={x.id} onClick={() => setSize(x.id)} aria-pressed={size === x.id} title={`${x.w} × ${x.h}`} className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border ${size === x.id ? 'bg-sky-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}><x.I className="w-3.5 h-3.5" aria-hidden="true" />{x.label}</button>)}
+        </div>
         <button onClick={() => setN(n + 1)} className="btn-secondary text-xs inline-flex items-center gap-1"><RefreshCw className="w-3 h-3" />Reload</button>
         <a href={url} target="_blank" rel="noreferrer" className="btn-secondary text-xs inline-flex items-center gap-1"><ExternalLink className="w-3 h-3" />Open in new tab</a>
       </div>
@@ -75,19 +114,15 @@ export default function ScreenPreviews() {
             <button disabled={i === SCREENS.length - 1} onClick={() => setI(i + 1)} className="btn-secondary text-xs inline-flex items-center gap-1 disabled:opacity-40">Next<ChevronRight className="w-3 h-3" /></button>
           </div>
           {env === 'both' ? (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className={`grid gap-4 ${dev.w > 800 ? '' : 'sm:grid-cols-2'}`}>
               {(['staging', 'prod'] as const).map((e) => (
-                <div key={e} className="space-y-1.5">
+                <div key={e} className="space-y-1.5 min-w-0">
                   <p className={`text-center text-xs font-semibold ${e === 'prod' ? 'text-emerald-300' : 'text-sky-300'}`}>{e === 'prod' ? 'Production (what customers see)' : 'Staging (next release)'}</p>
-                  <div className="mx-auto rounded-[28px] border-4 border-slate-700 overflow-hidden bg-white" style={{ width: 390, maxWidth: '100%', height: 760 }}>
-                    <iframe key={`${s.id}-${e}-${n}`} src={urlFor(e)} title={`${s.label} (${e})`} className="w-full h-full border-0" />
-                  </div>
+                  <Frame key={`${s.id}-${e}-${n}-${size}`} src={urlFor(e)} title={`${s.label} (${e})`} w={dev.w} h={dev.h} />
                 </div>))}
             </div>
           ) : (
-            <div className="mx-auto rounded-[28px] border-4 border-slate-700 overflow-hidden bg-white" style={{ width: 390, maxWidth: '100%', height: 760 }}>
-              <iframe key={`${s.id}-${env}-${n}`} src={url} title={s.label} className="w-full h-full border-0" />
-            </div>
+            <Frame key={`${s.id}-${env}-${n}-${size}`} src={url} title={s.label} w={dev.w} h={dev.h} />
           )}
           {env !== 'prod' && <p className="text-xs text-slate-500 text-center">Staging: if the screen says page not found, the latest app has not reached staging yet.</p>}
           {env !== 'staging' && <p className="text-xs text-slate-500 text-center">Production only shows a screen after you release it from Go live. Until then it shows page not found or the older version.</p>}
