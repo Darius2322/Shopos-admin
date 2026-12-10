@@ -36,6 +36,10 @@ const SCREENS: { id: string; group: string; label: string; note: string; path?: 
   { id: 'booking-site-landing', group: 'Booking website (booking.shopos.co.ke)', label: 'Landing page (3D)', note: 'The front door of ShopOS Bookings. On the live address this opens booking.shopos.co.ke.', path: '/booking' },
   { id: 'booking-site-register', group: 'Booking website (booking.shopos.co.ke)', label: 'Register your business', note: 'Registration in the same look as the ShopOS sign-up.', path: '/book' },
   { id: 'booking-site-signin', group: 'Booking website (booking.shopos.co.ke)', label: 'Sign in (same as ShopOS)', note: 'Booking owners use the ShopOS sign-in page.', path: '/login' },
+  { id: 'site-howtoregister', group: 'Public website', label: 'How to register (guide)', note: 'The step-by-step sign-up guide.', path: '/how-to-register' },
+  { id: 'site-howtoinstall', group: 'Public website', label: 'How to install the app', note: 'Install steps for phone and computer.', path: '/how-to-install' },
+  { id: 'site-bookerapp', group: 'Booking website (booking.shopos.co.ke)', label: 'Booking app page', note: 'Where customers get the booking app.', path: '/book/app' },
+  { id: 'site-resetpw', group: 'Sign in & recovery', label: 'Choose a new password', note: 'The page a reset link opens. Without a valid link it shows the expired-link message.', path: '/reset-password' },
   { id: 'twostep-enroll', group: 'Two-step verification', label: 'Set up (scan the QR)', note: 'Admins must do this. Everyone else can choose to.' },
   { id: 'twostep-challenge', group: 'Two-step verification', label: 'Enter the 6-digit code', note: 'Shown at sign-in to anyone who turned it on.' },
   { id: 'twostep-settings', group: 'Two-step verification', label: 'Security page card', note: 'How it looks in a shop owner’s Security page, marked Recommended.' },
@@ -43,16 +47,17 @@ const SCREENS: { id: string; group: string; label: string; note: string; path?: 
 
 /** Walks through the sign-up screens using demo data. Nothing is created and no email is sent. */
 export default function ScreenPreviews() {
-  const [env, setEnv] = useState<keyof typeof ENVS>('staging');
+  const [env, setEnv] = useState<keyof typeof ENVS | 'both'>('staging');
   const [i, setI] = useState(0);
   const [n, setN] = useState(0);
   const s = SCREENS[i];
-  const url = s.path ? `${ENVS[env]}${s.path}` : `${ENVS[env]}/preview?screen=${s.id}`;
+  const urlFor = (e: keyof typeof ENVS) => (s.path ? `${ENVS[e]}${s.path}` : `${ENVS[e]}/preview?screen=${s.id}`);
+  const url = urlFor(env === 'both' ? 'staging' : env);
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-400">See the sign-up, sign-in, setup wizard, two-step and public website pages without creating an account. Nothing is saved and no email is sent.</p>
       <div className="flex flex-wrap gap-2 items-center">
-        {(['staging', 'prod'] as const).map((e) => <button key={e} onClick={() => setEnv(e)} className={`px-3 py-1.5 rounded-full text-xs font-medium border ${env === e ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{e === 'staging' ? 'Staging' : 'Production'}</button>)}
+        {(['staging', 'prod', 'both'] as const).map((e) => <button key={e} onClick={() => setEnv(e)} className={`px-3 py-1.5 rounded-full text-xs font-medium border ${env === e ? 'bg-emerald-600 text-white border-transparent' : 'border-slate-600 text-slate-300'}`}>{e === 'staging' ? 'Staging' : e === 'prod' ? 'Production' : 'Side by side'}</button>)}
         <button onClick={() => setN(n + 1)} className="btn-secondary text-xs inline-flex items-center gap-1"><RefreshCw className="w-3 h-3" />Reload</button>
         <a href={url} target="_blank" rel="noreferrer" className="btn-secondary text-xs inline-flex items-center gap-1"><ExternalLink className="w-3 h-3" />Open in new tab</a>
       </div>
@@ -69,10 +74,23 @@ export default function ScreenPreviews() {
             <div className="text-sm text-center"><b>{s.group}</b> · {s.label}<div className="text-xs text-slate-500">{s.note}</div></div>
             <button disabled={i === SCREENS.length - 1} onClick={() => setI(i + 1)} className="btn-secondary text-xs inline-flex items-center gap-1 disabled:opacity-40">Next<ChevronRight className="w-3 h-3" /></button>
           </div>
-          <div className="mx-auto rounded-[28px] border-4 border-slate-700 overflow-hidden bg-white" style={{ width: 390, maxWidth: '100%', height: 760 }}>
-            <iframe key={`${s.id}-${env}-${n}`} src={url} title={s.label} className="w-full h-full border-0" />
-          </div>
-          {env === 'staging' && <p className="text-xs text-slate-500 text-center">If the screen says page not found, the latest app has not reached staging yet.</p>}
+          {env === 'both' ? (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {(['staging', 'prod'] as const).map((e) => (
+                <div key={e} className="space-y-1.5">
+                  <p className={`text-center text-xs font-semibold ${e === 'prod' ? 'text-emerald-300' : 'text-sky-300'}`}>{e === 'prod' ? 'Production (what customers see)' : 'Staging (next release)'}</p>
+                  <div className="mx-auto rounded-[28px] border-4 border-slate-700 overflow-hidden bg-white" style={{ width: 390, maxWidth: '100%', height: 760 }}>
+                    <iframe key={`${s.id}-${e}-${n}`} src={urlFor(e)} title={`${s.label} (${e})`} className="w-full h-full border-0" />
+                  </div>
+                </div>))}
+            </div>
+          ) : (
+            <div className="mx-auto rounded-[28px] border-4 border-slate-700 overflow-hidden bg-white" style={{ width: 390, maxWidth: '100%', height: 760 }}>
+              <iframe key={`${s.id}-${env}-${n}`} src={url} title={s.label} className="w-full h-full border-0" />
+            </div>
+          )}
+          {env !== 'prod' && <p className="text-xs text-slate-500 text-center">Staging: if the screen says page not found, the latest app has not reached staging yet.</p>}
+          {env !== 'staging' && <p className="text-xs text-slate-500 text-center">Production only shows a screen after you release it from Go live. Until then it shows page not found or the older version.</p>}
         </div>
       </div>
     </div>

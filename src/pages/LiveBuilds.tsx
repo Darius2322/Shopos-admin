@@ -3,7 +3,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { ExternalLink, CheckCircle2, XCircle, Loader2, Clock, Ban, Circle } from 'lucide-react';
 import { Card } from '../components/ui';
 
-interface Row { id: number; sha: string; short: string; ref: string; environment: string; state: string; description: string; message: string; author: string; created_at: string; updated_at: string; url: string | null; log_url: string | null }
+interface Row { id: number; sha: string; short: string; ref: string; environment: string; state: string; description: string; message: string; author: string; created_at: string; updated_at: string; url: string | null; log_url: string | null; replaced?: boolean }
 
 type Kind = 'queued' | 'building' | 'ready' | 'failed' | 'blocked' | 'old';
 function kindOf(r: Row): Kind {
@@ -91,7 +91,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
       {rows && rows.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No builds yet. Push to GitHub and it appears here.</Card>}
 
       {rows && rows.length > 0 && <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-300" aria-label="Colour key">
-        {([['bg-amber-400', 'Building now'], ['bg-emerald-400', 'Live in production'], ['bg-sky-400', 'Current on staging'], ['bg-rose-400', 'Failed or blocked'], ['bg-slate-500', 'Older or replaced']] as const).map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${c}`} />{l}</span>)}
+        {([['bg-amber-400', 'Building now'], ['bg-emerald-400', 'Live in production'], ['bg-sky-400', 'Current on staging'], ['bg-rose-400', 'Failed or blocked'], ['bg-emerald-400/60', 'Ready earlier, since replaced']] as const).map(([c, l]) => <span key={l} className="inline-flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${c}`} />{l}</span>)}
       </div>}
 
       {rows && rows.length > 0 && (
@@ -109,7 +109,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
           const role: 'prod' | 'stage' | null = k === 'ready' ? (r.id === curProdId ? 'prod' : r.id === curStageId ? 'stage' : null) : null;
           const m = role === 'prod' ? { label: 'Live in production', tone: 'text-emerald-950 bg-emerald-400', dot: 'bg-emerald-400' }
             : role === 'stage' ? { label: 'Current on staging', tone: 'text-sky-950 bg-sky-400', dot: 'bg-sky-400' }
-            : k === 'ready' ? { label: 'Ready · older', tone: 'text-slate-300 bg-slate-700/60', dot: 'bg-slate-400' }
+            : k === 'ready' ? { label: 'Ready', tone: 'text-emerald-300 bg-emerald-500/15', dot: 'bg-emerald-400' }
             : k === 'building' ? { label: 'Building now', tone: 'text-amber-950 bg-amber-400', dot: 'bg-amber-400' }
             : base;
           const took = k === 'building' || k === 'queued' ? now - new Date(r.created_at).getTime() : new Date(r.updated_at).getTime() - new Date(r.created_at).getTime();
@@ -127,6 +127,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
                   </div>
                   <div className="text-sm font-medium mt-1.5 truncate">{r.message || 'No message'}</div>
                   <div className="text-xs text-slate-500 mt-0.5 truncate"><span className="font-mono">{r.short}</span>{r.author ? ` · ${r.author}` : ''} · {ago(r.created_at, now)}</div>
+                  {k === 'ready' && r.replaced && role === null && <p className="text-xs text-slate-500 mt-1">Built fine. A newer build has since taken its place.</p>}
                   {(k === 'failed' || k === 'blocked') && r.description && <p className="text-xs text-rose-300 mt-1.5">{r.description}</p>}
                   {(r.url || r.log_url) && <div className="flex gap-3 mt-2 text-xs">
                     {r.log_url && <a href={r.log_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-field-500 hover:underline"><ExternalLink className="w-3 h-3" />Build log</a>}
