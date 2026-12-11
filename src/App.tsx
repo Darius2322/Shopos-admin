@@ -36,6 +36,7 @@ import FeatureRequests from './pages/FeatureRequests';
 import AuditLogs from './pages/AuditLogs';
 import Support from './pages/Support';
 import PlatformSettingsPage from './pages/PlatformSettings';
+import FontPreview from './pages/FontPreview';
 import RoleDefaultsPage from './pages/RoleDefaults';
 import Reviews from './pages/Reviews';
 import LastSeen from './pages/LastSeen';
@@ -169,7 +170,7 @@ const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overvie
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
 const TAB_LABELS: Record<Tab, string> = {
-  mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
+  fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
 };
@@ -231,7 +232,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
         <header className="shrink-0 sticky top-0 z-30 border-b border-slate-700 bg-paper">
           {/* One sticky bar, same on phone and desktop: menu, main-app status, assistant, search, theme, notifications. */}
           <div className="flex items-center gap-2 px-3 py-2">
-            <button aria-label="Open menu" onClick={() => setMobileNavOpen(true)} className="relative p-1.5 text-slate-400 hover:text-ink lg:hidden shrink-0">
+            <button aria-label="Open menu" onClick={() => setMobileNavOpen(true)} className="relative p-1.5 text-slate-400 hover:text-ink md:hidden shrink-0">
               <Menu className="w-5 h-5" />
               {Object.entries(badges).some(([k, v]) => k !== 'packages_expiring' && v > 0) && <span className="absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full bg-rust-500" aria-label="New items" />}
             </button>
@@ -275,6 +276,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {tab === 'audit' && <AuditLogs supabase={supabase} />}
             {tab === 'support' && <Support supabase={supabase} />}
             {tab === 'settings' && <PlatformSettingsPage supabase={supabase} />}
+            {tab === 'fonts' && <FontPreview />}
             {tab === 'permissions' && <RoleDefaultsPage supabase={supabase} />}
             {(tab === 'apps' || tab === 'releases' || tab === 'installers') && <AppsAndUpdates key={tab} supabase={supabase} start={tab === 'installers' ? 'installers' : 'updates'} badges={badges} />}
             {tab === 'analytics' && <Merged id="analytics" shop={<Analytics supabase={supabase} />} booking={[{ id: 'an', label: 'Analytics', node: <BookingAdmin supabase={supabase} view="analytics" /> }, { id: 'rep', label: 'Reports', node: <BookingInsights supabase={supabase} view="reports" /> }, { id: 'rev', label: 'Revenue', node: <BookingAdmin supabase={supabase} view="revenue" /> }]} />}

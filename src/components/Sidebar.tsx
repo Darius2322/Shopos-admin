@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2, Layers } from 'lucide-react';
 
+import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges } from '../lib/badges';
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage';
+export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -49,6 +50,7 @@ export const TABS: [Tab, string, any][] = [
   ['audit', 'Audit Logs', ScrollText],
   ['support', 'Support', LifeBuoy],
   ['settings', 'Platform Settings', Settings],
+  ['fonts', 'Font preview', Palette],
 ];
 
 interface SidebarProps {
@@ -72,7 +74,7 @@ const GROUPS: Group[] = [
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_history', 'gl_builds', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_apps', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
@@ -141,8 +143,64 @@ function Brand() {
   );
 }
 
+/** Tablet and desktop: a slim bar of icons. Tap an icon and the names of that section open beside it. Pin it open to keep the full menu. */
+function Rail({ tab, onSelect, onSignOut, badges, pinned, setPinned }: { tab: Tab; onSelect: (t: Tab) => void; onSignOut: () => void; badges: Badges; pinned: boolean; setPinned: (v: boolean) => void }) {
+  const [fly, setFly] = useState<string | null>(null);
+  useEffect(() => { setFly(null); }, [tab]);
+  useEffect(() => {
+    if (!fly) return;
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') setFly(null); };
+    window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
+  }, [fly]);
+  const open = GROUPS.find((g) => g.id === fly) ?? null;
+  return (
+    <aside className="hidden md:flex md:flex-col w-16 shrink-0 h-dvh border-r border-slate-700 bg-paper relative z-40" aria-label="Menu">
+      <div className="flex flex-col items-center gap-1 py-3 shrink-0">
+        <img src="/logo-emblem.png" alt="ShopOS" width={28} height={28} className="w-7 h-7 rounded-lg object-contain" />
+        <button onClick={() => setPinned(true)} title="Show names" aria-label="Show menu names" className="mt-1 w-10 h-10 rounded-xl inline-flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-ink"><PanelLeftOpen className="w-5 h-5" /></button>
+      </div>
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-1 space-y-1" aria-label="Sections">
+        {GROUPS.map((g) => {
+          const GIcon = g.icon; const inside = flat(g).includes(tab); const isOpen = fly === g.id;
+          return (
+            <button key={g.id} onClick={() => setFly(isOpen ? null : g.id)} title={g.label} aria-label={g.label} aria-expanded={isOpen}
+              className={`relative w-12 h-12 rounded-xl inline-flex items-center justify-center transition-colors ${inside ? 'bg-field-600 text-paper' : isOpen ? 'bg-slate-800 text-ink' : 'text-slate-400 hover:bg-slate-800 hover:text-ink'}`}>
+              <GIcon className="w-5 h-5" />
+              <span className="absolute top-1 right-1"><BadgeDot n={groupCount(badges, flat(g))} /></span>
+            </button>
+          );
+        })}
+      </nav>
+      <div className="p-2 border-t border-slate-700 shrink-0 flex justify-center">
+        <button onClick={onSignOut} title="Sign out" aria-label="Sign out" className="w-12 h-12 rounded-xl inline-flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-ink"><LogOut className="w-5 h-5" /></button>
+      </div>
+      {open && (
+        <>
+          <button aria-label="Close menu" className="fixed inset-y-0 right-0 left-16 z-40 cursor-default" onClick={() => setFly(null)} />
+          <div className="absolute left-full top-0 h-dvh w-64 z-50 bg-paper border-r border-slate-700 shadow-2xl flex flex-col" role="menu" aria-label={open.label}>
+            <div className="px-4 py-4 font-display font-semibold shrink-0 flex items-center gap-2"><open.icon className="w-4 h-4 text-field-500" />{open.label}</div>
+            <ul className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
+              {flat(open).map((n) => (
+                <li key={n}>
+                  <button role="menuitem" onClick={() => { setFly(null); onSelect(n); }} aria-current={tab === n ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 px-3 h-11 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-ink'}`}>
+                    {(() => { const I = iconOf(n); return <I className="w-4 h-4 shrink-0 opacity-80" />; })()}
+                    <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
 export default function Sidebar({ tab, onSelect, onSignOut, mobileOpen, onCloseMobile, badges }: SidebarProps) {
   useBackClose(mobileOpen, onCloseMobile);
+  const [pinned, setPinnedState] = useState(() => { try { return localStorage.getItem('admin.nav.pinned') === '1'; } catch { return false; } });
+  const setPinned = (v: boolean) => { setPinnedState(v); try { localStorage.setItem('admin.nav.pinned', v ? '1' : '0'); } catch { /* ignore */ } };
   function select(t: Tab) {
     onSelect(t);
     onCloseMobile();
@@ -152,22 +210,26 @@ export default function Sidebar({ tab, onSelect, onSignOut, mobileOpen, onCloseM
     <>
       {/* Desktop: permanent column with its own scroll, independent of the
           main content's scroll container. */}
-      <aside className="hidden lg:flex lg:flex-col w-60 shrink-0 h-dvh border-r border-slate-700 bg-paper">
-        <Brand />
-        <NavList tab={tab} onSelect={select} badges={badges} />
-        <div className="p-3 border-t border-slate-700 shrink-0">
-          <DownloadApp app="admin" className="mb-2 !min-h-[40px] text-sm" />
-          <button onClick={onSignOut} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-400 hover:text-ink">
-            <LogOut className="w-4 h-4" /> Sign out
-          </button>
-        </div>
-      </aside>
+      {pinned ? (
+        <aside className="hidden md:flex md:flex-col w-60 shrink-0 h-dvh border-r border-slate-700 bg-paper">
+          <div className="flex items-center"><div className="flex-1 min-w-0"><Brand /></div><button onClick={() => setPinned(false)} title="Icons only" aria-label="Show icons only" className="mr-2 w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-400 hover:bg-slate-800 hover:text-ink shrink-0"><PanelLeftClose className="w-5 h-5" /></button></div>
+          <NavList tab={tab} onSelect={select} badges={badges} />
+          <div className="p-3 border-t border-slate-700 shrink-0">
+            <DownloadApp app="admin" className="mb-2 !min-h-[40px] text-sm" />
+            <button onClick={onSignOut} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-400 hover:text-ink">
+              <LogOut className="w-4 h-4" /> Sign out
+            </button>
+          </div>
+        </aside>
+      ) : (
+        <Rail tab={tab} onSelect={select} onSignOut={onSignOut} badges={badges} pinned={pinned} setPinned={setPinned} />
+      )}
 
       {/* Mobile: off-canvas drawer, so every tab is reachable behind one
           menu button instead of a horizontal-scrolling strip that could
           hide items off-screen. */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+        <div className="fixed inset-0 z-40 md:hidden">
           <button aria-label="Close menu" className="absolute inset-0 bg-black/50" onClick={onCloseMobile} />
           <aside className="absolute left-0 top-0 h-full w-72 max-w-[85vw] bg-paper border-r border-slate-700 flex flex-col">
             <div className="flex items-center justify-between px-4 py-4 shrink-0">
