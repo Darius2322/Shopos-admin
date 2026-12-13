@@ -102,8 +102,11 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
         </div>
       )}
       {rows && show === 'failed' && shown.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No failed builds in the latest {rows.length}. 🎉</Card>}
-      <div className="space-y-2.5">
-        {shown.map((r) => {
+      <div className="space-y-7">
+        {([['Production', 'The live website and app, from the main branch', shown.filter((r) => /production/i.test(r.environment))], ['Staging', 'Where changes are tried first, from the staging branch', shown.filter((r) => !/production/i.test(r.environment))]] as [string, string, Row[]][]).map(([title, hint, list]) => list.length === 0 ? null : (
+          <section key={title} className="space-y-2.5" aria-label={title}>
+            <div className="flex items-baseline gap-2 flex-wrap"><h2 className="font-display font-semibold text-base">{title}</h2><span className="text-xs text-slate-400">{hint}</span></div>
+        {[...list].sort((a, b) => (b.id === curProdId || b.id === curStageId ? 1 : 0) - (a.id === curProdId || a.id === curStageId ? 1 : 0)).map((r) => {
           const k = kindOf(r); const base = META[k];
           const isProdRow = /production/i.test(r.environment);
           const role: 'prod' | 'stage' | null = k === 'ready' ? (r.id === curProdId ? 'prod' : r.id === curStageId ? 'stage' : null) : null;
@@ -139,6 +142,8 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
             </Card>
           );
         })}
+          </section>
+        ))}
       </div>
       <p className="text-xs text-slate-500">Updates every few seconds while something is building, and every 15 seconds otherwise.</p>
     </div>
