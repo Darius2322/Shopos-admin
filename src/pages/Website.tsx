@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Globe, Megaphone, Home, Info, Mail, Star, Scale, ExternalLink, Phone } from 'lucide-react';
+import { Globe, Megaphone, Home, Info, Mail, Star, Scale, ExternalLink, Phone, Share2 } from 'lucide-react';
 import { Card, ErrorText, Skeleton } from '../components/ui';
 import { LegalEditor } from '../components/LegalEditor';
 import Reviews from './Reviews';
@@ -103,6 +103,64 @@ function ContactDetails({ supabase }: { supabase: SupabaseClient }) {
   );
 }
 
+const SOCIALS: { id: string; label: string; hosts: string[]; hint: string }[] = [
+  { id: 'facebook', label: 'Facebook', hosts: ['facebook.com', 'fb.com', 'fb.me'], hint: 'https://www.facebook.com/yourpage' },
+  { id: 'instagram', label: 'Instagram', hosts: ['instagram.com'], hint: 'https://www.instagram.com/youraccount' },
+  { id: 'tiktok', label: 'TikTok', hosts: ['tiktok.com'], hint: 'https://www.tiktok.com/@youraccount' },
+  { id: 'x', label: 'X (Twitter)', hosts: ['x.com', 'twitter.com'], hint: 'https://x.com/youraccount' },
+  { id: 'youtube', label: 'YouTube', hosts: ['youtube.com', 'youtu.be'], hint: 'https://www.youtube.com/@yourchannel' },
+  { id: 'whatsapp', label: 'WhatsApp', hosts: ['wa.me', 'whatsapp.com', 'chat.whatsapp.com'], hint: 'https://wa.me/254712345678' },
+  { id: 'linkedin', label: 'LinkedIn', hosts: ['linkedin.com'], hint: 'https://www.linkedin.com/company/yourcompany' },
+  { id: 'telegram', label: 'Telegram', hosts: ['t.me', 'telegram.me'], hint: 'https://t.me/youraccount' },
+];
+/** Returns a clean https link for that platform, or an error message. A bare "tiktok.com/@name" gets https:// added. */
+function checkSocial(id: string, raw: string): { url?: string; error?: string } {
+  const v = raw.trim(); if (!v) return {};
+  const meta = SOCIALS.find((x) => x.id === id)!;
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (u.protocol !== 'https:') return { error: `${meta.label}: the link must start with https://` };
+    if (!meta.hosts.some((h) => host === h || host.endsWith('.' + h))) return { error: `${meta.label}: that link is not a ${meta.label} address.` };
+    if (u.toString().length > 300) return { error: `${meta.label}: the link is too long.` };
+    return { url: u.toString() };
+  } catch { return { error: `${meta.label}: that is not a valid link.` }; }
+}
+
+/** Social media accounts. Each link added here appears as an icon on the website's Contact page and footer, and on the booking site. Leave a box empty to hide that icon. */
+function SocialLinks({ supabase }: { supabase: SupabaseClient }) {
+  const [vals, setVals] = useState<Record<string, string> | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ok, setOk] = useState(false);
+  useEffect(() => {
+    void supabase.from('platform_settings').select('social_links').eq('id', 'default').maybeSingle().then(({ data }) => {
+      const m: Record<string, string> = {};
+      for (const l of (Array.isArray(data?.social_links) ? data.social_links : []) as { platform: string; url: string }[]) m[l.platform] = l.url;
+      setVals(m);
+    });
+  }, [supabase]);
+  if (!vals) return <Skeleton />;
+  async function save() {
+    if (!vals) return; setBusy(true); setErr(null); setOk(false);
+    const list: { platform: string; url: string }[] = []; const problems: string[] = [];
+    for (const s of SOCIALS) { const r = checkSocial(s.id, vals[s.id] ?? ''); if (r.error) problems.push(r.error); else if (r.url) list.push({ platform: s.id, url: r.url }); }
+    if (problems.length) { setErr(problems.join(' ')); setBusy(false); return; }
+    const { error } = await supabase.from('platform_settings').update({ social_links: list }).eq('id', 'default');
+    setBusy(false);
+    if (error) setErr('Could not save. Please try again.'); else { setOk(true); setTimeout(() => setOk(false), 2500); }
+  }
+  return (
+    <Card className="space-y-3">
+      <div><h3 className="font-medium flex items-center gap-1.5"><Share2 className="w-4 h-4" /> Social media</h3><p className="text-xs text-slate-400">Paste the link to each account. It shows as an icon on the website (Contact page and footer) and on the booking site, and opens your account when tapped. Leave a box empty to hide that icon.</p></div>
+      {SOCIALS.map((s) => (
+        <label key={s.id} className="block"><span className="block text-xs text-slate-400 mb-1">{s.label}</span>
+          <input className="input" inputMode="url" autoComplete="off" value={vals[s.id] ?? ''} onChange={(e) => setVals({ ...vals, [s.id]: e.target.value })} placeholder={s.hint} /></label>
+      ))}
+      <ErrorText>{err}</ErrorText>
+      <div className="flex items-center gap-3"><button onClick={() => void save()} disabled={busy} className="btn-primary text-sm">{busy ? 'Saving…' : 'Save'}</button>{ok && <span className="text-sm text-field-600" role="status">Saved. The website shows it right away.</span>}</div>
+    </Card>
+  );
+}
+
 export default function Website({ supabase }: { supabase: SupabaseClient }) {
   const [sub, setSub] = useState<Sub>('overview');
   const [stats, setStats] = useState<{ reviews: number; hidden: number; edited: string[] } | null>(null);
@@ -142,7 +200,7 @@ export default function Website({ supabase }: { supabase: SupabaseClient }) {
       {sub === 'home' && <TextEditor supabase={supabase} cfg={CFG.home} />}
       {sub === 'banner' && <TextEditor supabase={supabase} cfg={CFG.banner} />}
       {sub === 'about' && <TextEditor supabase={supabase} cfg={CFG.about} />}
-      {sub === 'contact' && <div className="space-y-4"><ContactDetails supabase={supabase} /><TextEditor supabase={supabase} cfg={CFG.contact_note} /></div>}
+      {sub === 'contact' && <div className="space-y-4"><ContactDetails supabase={supabase} /><SocialLinks supabase={supabase} /><TextEditor supabase={supabase} cfg={CFG.contact_note} /></div>}
       {sub === 'reviews' && <Reviews supabase={supabase} />}
       {sub === 'legal' && <LegalEditor supabase={supabase} />}
     </div>

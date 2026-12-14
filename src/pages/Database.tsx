@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChangeUserEmail } from '../components/ChangeUserEmail';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Loader2, RefreshCw, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 import { Card, Skeleton, ErrorText } from '../components/ui';
@@ -285,13 +286,14 @@ interface Usage { businesses: BizUsage[]; db_bytes: number; limit_bytes: number;
 interface BizFull {
   business: Record<string, string | number | boolean | null>;
   tables: { table: string; rows: number; bytes: number; last_at: string | null }[];
-  staff: { name: string | null; role: string | null; status: string | null; last_login_at: string | null }[];
+  staff: { user_id?: string | null; name: string | null; role: string | null; status: string | null; last_login_at: string | null }[];
 }
 const when = (iso: unknown) => (typeof iso === 'string' && iso ? new Date(iso).toLocaleString() : 'Never');
 /** A whole page for one business: who they are, how much space they use, every table, and their team. Opens in place of the list, with a Back button. */
 function BusinessFull({ supabase, b, dbBytes, onBack }: { supabase: SupabaseClient; b: BizUsage; dbBytes: number; onBack: () => void }) {
   const [d, setD] = useState<BizFull | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [emailFor, setEmailFor] = useState<{ id: string; name: string } | null>(null);
   useEffect(() => {
     let live = true;
     void supabase.rpc('admin_db_business_detail', { p_id: b.id }).then(({ data, error }) => {
@@ -325,6 +327,7 @@ function BusinessFull({ supabase, b, dbBytes, onBack }: { supabase: SupabaseClie
       </Card>
       <ErrorText>{err}</ErrorText>
       {!d && !err && <Skeleton rows={4} />}
+      {emailFor && <ChangeUserEmail supabase={supabase} userId={emailFor.id} name={emailFor.name} onClose={() => setEmailFor(null)} />}
       {d && (
         <>
           <Card className="space-y-2">
@@ -337,7 +340,7 @@ function BusinessFull({ supabase, b, dbBytes, onBack }: { supabase: SupabaseClie
             <div className="text-sm font-medium">Team ({d.staff.length})</div>
             {d.staff.length === 0 ? <p className="text-xs text-slate-500">No team members found.</p> : (
               <ul className="divide-y divide-slate-800 text-sm">
-                {d.staff.map((m, i) => <li key={i} className="py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5"><span className="min-w-0 truncate">{m.name || 'Unnamed'} <span className="text-xs text-slate-400">· {m.role ?? 'staff'}{m.status && m.status !== 'active' ? ` · ${m.status}` : ''}</span></span><span className="text-xs text-slate-500">Last sign-in: {when(m.last_login_at)}</span></li>)}
+                {d.staff.map((m, i) => <li key={i} className="py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5"><span className="min-w-0 truncate">{m.name || 'Unnamed'} <span className="text-xs text-slate-400">· {m.role ?? 'staff'}{m.status && m.status !== 'active' ? ` · ${m.status}` : ''}</span></span><span className="text-xs text-slate-500 flex items-center gap-2">Last sign-in: {when(m.last_login_at)}{m.user_id && <button type="button" onClick={() => setEmailFor({ id: m.user_id as string, name: m.name || 'Unnamed' })} className="underline underline-offset-2 text-field-500 hover:text-field-600 min-h-[32px]">Change email</button>}</span></li>)}
               </ul>
             )}
           </Card>

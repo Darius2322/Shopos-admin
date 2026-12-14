@@ -135,7 +135,6 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
 
   const curProd = rows?.find((r) => r.id === curProdId); const curStage = rows?.find((r) => r.id === curStageId);
   const sameLive = !!curProd && !!curStage && (norm(curProd.message) === norm(curStage.message) || (!!curProd.sha && curProd.sha === curStage.sha));
-  const stageAhead = !!curProd && !!curStage && !sameLive && new Date(curStage.created_at) > new Date(curProd.created_at);
 
   const openItem = openKey ? items.find((i) => i.key === openKey) : undefined;
   if (openItem) return <Detail item={openItem} app={app} supabase={supabase} now={now} curProdId={curProdId} curStageId={curStageId} onBack={() => setOpenKey(null)} />;
@@ -176,10 +175,10 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
         <div role="status" className="rounded-card border border-slate-700 px-4 py-2.5 text-sm text-slate-300 flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />Nothing is building right now.</div>
       ))}
 
-      {rows && rows.length > 0 && curProd && curStage && (
+      {rows && rows.length > 0 && curProd && curStage && sameLive && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${sameLive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'}`}>{sameLive ? 'Production = staging' : stageAhead ? 'Staging is ahead of production' : 'Production and staging differ'}</span>
-          <span className="text-xs text-slate-400">{sameLive ? 'The live site and staging run the same version.' : stageAhead ? 'Staging has changes that are not released yet.' : 'They are not on the same version.'}</span>
+          <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${sameLive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-sky-500/15 text-sky-300'}`}>Staging and production</span>
+          <span className="text-xs text-slate-400">The live site and staging run the same version.</span>
         </div>
       )}
 
@@ -198,7 +197,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
           const role: 'prod' | 'stage' | null = it.prod && it.prod.id === curProdId ? 'prod' : it.stage && it.stage.id === curStageId ? 'stage' : null;
           const shownRow = k === 'building' || k === 'queued' || k === 'failed' || k === 'blocked' ? ([it.prod, it.stage].find((x) => x && kindOf(x) === k) ?? r) : r;
           const took = k === 'building' || k === 'queued' ? now - new Date(shownRow.created_at).getTime() : shownRow.duration_ms ?? new Date(shownRow.updated_at).getTime() - new Date(shownRow.created_at).getTime();
-          const tag = it.prod && it.stage ? { t: 'Production = staging', c: 'bg-emerald-500/15 text-emerald-300' } : it.prod ? { t: 'Production only, different from staging', c: 'bg-violet-500/20 text-violet-200' } : { t: 'Staging only, different from production', c: 'bg-sky-500/20 text-sky-200' };
+          const tag = it.prod && it.stage ? { t: 'Staging and production', c: 'bg-emerald-500/15 text-emerald-300' } : it.prod ? { t: 'Production', c: 'bg-violet-500/20 text-violet-200' } : { t: 'Staging', c: 'bg-sky-500/20 text-sky-200' };
           return (
             <button key={it.key} type="button" onClick={() => setOpenKey(it.key)} className="block w-full text-left rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-field-500">
               <Card className={`p-4 overflow-hidden relative transition-colors hover:bg-slate-800/60 ${role === 'prod' ? 'ring-2 ring-emerald-400/70' : role === 'stage' ? 'ring-2 ring-sky-400/60' : k === 'building' ? 'ring-2 ring-amber-400/70' : k === 'failed' || k === 'blocked' ? 'ring-1 ring-rose-400/50' : ''}`}>
@@ -250,7 +249,7 @@ function Detail({ item, app, supabase, now, curProdId, curStageId, onBack }: { i
         <h2 className="font-display font-semibold text-lg leading-snug">{r0.message || 'No message'}</h2>
         <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs text-slate-400">
           <button type="button" onClick={copy} className="inline-flex items-center gap-1 font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700" title="Copy the commit id">{copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}{r0.short || 'no commit'}</button>
-          <span>{item.prod && item.stage ? 'Production = staging' : item.prod ? 'Production only' : 'Staging only'}</span>
+          <span>{item.prod && item.stage ? 'Staging and production' : item.prod ? 'Production' : 'Staging'}</span>
         </div>
       </div>
       {rows.map((r) => {

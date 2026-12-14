@@ -53,6 +53,15 @@ html.light .text-red-400 { color: #b8442c; }
 html.light .text-slate-900 { color: var(--color-ink); }
 html.light .bg-emerald-500\/10, html.light .bg-emerald-500\/15 { background-color: rgba(47,143,96,.14); }
 html.light .bg-red-500\/10, html.light .bg-red-500\/20 { background-color: rgba(201,79,54,.12); }
+html.light .text-rose-200, html.light .text-rose-300 { color: #b42318; }
+html.light .bg-rose-500\/25 { background-color: rgba(225,29,72,.14); }
+html.light .text-sky-200, html.light .text-sky-300 { color: #0b6aa2; }
+html.light .bg-sky-500\/15, html.light .bg-sky-500\/20 { background-color: rgba(14,165,233,.14); }
+html.light .text-violet-200 { color: #6d28d9; }
+html.light .bg-violet-500\/20 { background-color: rgba(139,92,246,.14); }
+html.light .text-amber-300, html.light .text-amber-100\/80 { color: #8a5a00; }
+html.light .bg-slate-600\/70, html.light .bg-slate-700\/60 { background-color: rgba(61,71,63,.12); }
+html.light .text-slate-200 { color: #2e3831; }
 html.light select, html.light input, html.light textarea { color: var(--color-ink); }
 html.light ::placeholder { color: #6b776f; opacity: 1; }
 
