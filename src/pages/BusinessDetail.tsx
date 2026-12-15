@@ -14,12 +14,14 @@ import { supabaseUrl } from '../lib/supabase';
 import { DeletePasswordField } from '../components/DeletePasswordField';
 import { ChangeUserEmail } from '../components/ChangeUserEmail';
 import { ChangeBusinessPhone } from '../components/ChangeBusinessPhone';
+import { ContactHistory } from '../components/ContactHistory';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
   { id: 'overview', label: 'Overview' },
   { id: 'activity', label: 'Activity' },
   { id: 'users', label: 'Users' },
+  { id: 'history', label: 'Contact history' },
   { id: 'access', label: 'Access & branches' },
   { id: 'consent', label: 'Consent' },
   { id: 'account', label: 'Account' },
@@ -37,6 +39,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
   const [tab, setTab] = useState<TabId>('profile');
   const [changeEmail, setChangeEmail] = useState(false);
   const [changePhone, setChangePhone] = useState(false);
+  const [historyKey, setHistoryKey] = useState(0);
   const [consents, setConsents] = useState<{ full_name: string | null; email: string | null; document_version: string; context: string; accepted_at: string; user_agent: string | null }[]>([]);
   const [deletions, setDeletions] = useState<{ id: string; action: string; scope: string; email: string | null; reason: string | null; created_at: string }[]>([]);
   const [restoring, setRestoring] = useState(false);
@@ -227,8 +230,8 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
         </Card>
       )}
 
-      {changeEmail && <ChangeUserEmail supabase={supabase} businessId={businessId} name={business.name} onClose={() => setChangeEmail(false)} />}
-      {changePhone && <ChangeBusinessPhone supabase={supabase} businessId={businessId} name={business.name} current={business.phone ?? null} onClose={() => setChangePhone(false)} onDone={(ph) => { setBusiness((b) => (b ? { ...b, phone: ph } : b)); void load(); }} />}
+      {changeEmail && <ChangeUserEmail supabase={supabase} businessId={businessId} name={business.name} onClose={() => setChangeEmail(false)} onDone={() => { setHistoryKey((k) => k + 1); void load(); }} />}
+      {changePhone && <ChangeBusinessPhone supabase={supabase} businessId={businessId} name={business.name} current={business.phone ?? null} onClose={() => setChangePhone(false)} onDone={(ph) => { setBusiness((b) => (b ? { ...b, phone: ph } : b)); setHistoryKey((k) => k + 1); void load(); }} />}
       <div role="tablist" aria-label="Business sections" className="flex gap-1 overflow-x-auto border-b border-slate-800 -mx-1 px-1 sticky top-0 z-10 bg-ink/95 backdrop-blur">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
@@ -239,6 +242,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
       </div>
 
       {tab === 'profile' && <BusinessProfile supabase={supabase} businessId={businessId} />}
+      {tab === 'history' && <ContactHistory supabase={supabase} businessId={businessId} refreshKey={historyKey} />}
       {tab === 'overview' && (<Card className="section-anchor" id="section-overview">
         <div className="flex items-start justify-between gap-3">
           <div>

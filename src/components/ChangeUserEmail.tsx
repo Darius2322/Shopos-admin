@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { MailCheck, X, Loader2 } from 'lucide-react';
+import { MailCheck, Loader2, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { ChangeDialog, Field, FromTo } from './ChangeDialog';
 
 async function call(supabase: SupabaseClient, body: Record<string, unknown>): Promise<{ ok?: boolean; error?: string; currentEmail?: string }> {
   try {
@@ -15,8 +16,8 @@ async function call(supabase: SupabaseClient, body: Record<string, unknown>): Pr
 }
 
 /** For someone who forgot which email they signed up with: a platform admin changes it.
- * Needs the admin's own password and a written reason. The person is signed out everywhere and both addresses get a notice. */
-export function ChangeUserEmail({ supabase, userId, businessId, name, onClose }: { supabase: SupabaseClient; userId?: string; businessId?: string; name: string; onClose: () => void }) {
+ * Needs the admin's own password. A reason is optional. The change is saved in the history with the old and new address. */
+export function ChangeUserEmail({ supabase, userId, businessId, name, onClose, onDone }: { supabase: SupabaseClient; userId?: string; businessId?: string; name: string; onClose: () => void; onDone?: () => void }) {
   const [current, setCurrent] = useState<string | null>(null);
   const [newEmail, setNewEmail] = useState('');
   const [reason, setReason] = useState('');
@@ -29,50 +30,57 @@ export function ChangeUserEmail({ supabase, userId, businessId, name, onClose }:
     let live = true;
     void call(supabase, { action: 'lookup', userId, businessId }).then((r) => { if (!live) return; if (r.error) setErr(r.error); else setCurrent(r.currentEmail ?? ''); });
     return () => { live = false; };
-  }, [supabase, userId]);
+  }, [supabase, userId, businessId]);
+
+  const email = newEmail.trim().toLowerCase();
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  const same = current !== null && email === current;
+  const ok = emailOk && !same && password.length > 0;
 
   async function save() {
     setErr(''); setBusy(true);
-    const r = await call(supabase, { userId, businessId, newEmail, reason, adminPassword: password });
+    const r = await call(supabase, { userId, businessId, newEmail: email, reason: reason.trim(), adminPassword: password });
     setBusy(false);
     if (r.error) { setErr(r.error); return; }
-    setPassword(''); setDone(true);
+    setPassword(''); setDone(true); onDone?.();
   }
-  const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail.trim()) && reason.trim().length >= 8 && password.length > 0;
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Change sign-in email" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={onClose}>
-      <div className="card w-full max-w-md p-5 space-y-3 max-h-[92svh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-full bg-field-600/15 text-field-500 flex items-center justify-center shrink-0"><MailCheck className="w-4.5 h-4.5" /></div>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-display font-semibold">Change sign-in email</h3>
-            <p className="text-xs text-slate-400 truncate">{name}</p>
+    <ChangeDialog icon={<MailCheck className="w-5 h-5" />} title="Change sign-in email" subtitle={name} onClose={onClose}>
+      {done ? (
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3">
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <div className="text-sm"><p className="text-emerald-300 font-medium">Email changed</p><p className="text-xs text-slate-400 mt-0.5">They were signed out everywhere and both addresses got a notice. It is saved in the history.</p></div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="w-9 h-9 rounded-xl inline-flex items-center justify-center text-slate-400 hover:text-ink"><X className="w-4 h-4" /></button>
+          <FromTo from={current ?? ''} to={email} />
+          <p className="text-xs text-slate-400">Tell them to use Forgot password on the sign-in page with the new email.</p>
+          <button onClick={onClose} className="btn-primary text-sm w-full">Done</button>
         </div>
-
-        {done ? (
-          <div className="space-y-3">
-            <p className="text-sm text-emerald-400">The email was changed. They were signed out everywhere, and both addresses got a notice.</p>
-            <p className="text-xs text-slate-400">Tell them to use Forgot password on the sign-in page with the new email.</p>
-            <button onClick={onClose} className="btn-primary text-sm">Done</button>
+      ) : (
+        <>
+          <div className="rounded-xl bg-slate-900/50 border border-slate-800 px-3 py-2.5">
+            <div className="text-[10px] uppercase tracking-wide text-slate-500">Current email</div>
+            <div className="text-sm break-all">{current === null ? '…' : current || 'none'}</div>
           </div>
-        ) : (
-          <>
-            <p className="text-xs text-slate-400">Use this only when the person can prove who they are and has lost access to their email. It is saved in the audit log with your reason.</p>
-            <div className="text-sm"><span className="text-slate-400">Current email: </span>{current === null ? '…' : current || 'none'}</div>
-            <input className="input" type="email" inputMode="email" autoComplete="off" placeholder="New email address" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
-            <textarea className="input min-h-[72px]" placeholder="Reason (for example: owner called from the shop number and showed their ID)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
-            <input className="input" type="password" autoComplete="current-password" placeholder="Your admin password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            {err && <p className="text-xs text-red-400">{err}</p>}
-            <div className="flex gap-2">
-              <button onClick={save} disabled={!ok || busy} className="btn-primary text-sm inline-flex items-center gap-2">{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}Change email</button>
-              <button onClick={onClose} disabled={busy} className="btn-secondary text-sm">Cancel</button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+          <Field label="New email address" required error={same ? 'That is already their email.' : newEmail && !emailOk ? 'Enter a valid email address.' : null}>
+            <input className="input" type="email" inputMode="email" autoComplete="off" placeholder="name@example.com" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} />
+          </Field>
+          {emailOk && !same && current && <FromTo from={current} to={email} />}
+          <Field label="Your admin password" required hint="We ask for it to be sure it is really you making this change.">
+            <input className="input" type="password" autoComplete="current-password" placeholder="Your own password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label="Reason" optional hint="Saved in the history, for example: owner called from the shop number and showed their ID.">
+            <textarea className="input min-h-[64px]" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+          </Field>
+          <div className="flex items-start gap-2 text-xs text-slate-400"><ShieldCheck className="w-4 h-4 text-field-500 shrink-0 mt-0.5" /><span>They will be signed out on every device, and both the old and the new address get a notice.</span></div>
+          {err && <p className="text-xs text-red-400" role="alert">{err}</p>}
+          <div className="flex gap-2">
+            <button onClick={save} disabled={!ok || busy} className="btn-primary text-sm flex-1 inline-flex items-center justify-center gap-2">{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : null}Change email</button>
+            <button onClick={onClose} disabled={busy} className="btn-secondary text-sm">Cancel</button>
+          </div>
+        </>
+      )}
+    </ChangeDialog>
   );
 }
