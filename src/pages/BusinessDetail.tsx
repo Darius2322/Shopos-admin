@@ -15,6 +15,7 @@ import { DeletePasswordField } from '../components/DeletePasswordField';
 import { ChangeUserEmail } from '../components/ChangeUserEmail';
 import { ChangeBusinessPhone } from '../components/ChangeBusinessPhone';
 import { ContactHistory } from '../components/ContactHistory';
+import { ContactTiles } from '../components/ContactTiles';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -40,6 +41,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
   const [changeEmail, setChangeEmail] = useState(false);
   const [changePhone, setChangePhone] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'email' | 'phone'>('all');
   const [consents, setConsents] = useState<{ full_name: string | null; email: string | null; document_version: string; context: string; accepted_at: string; user_agent: string | null }[]>([]);
   const [deletions, setDeletions] = useState<{ id: string; action: string; scope: string; email: string | null; reason: string | null; created_at: string }[]>([]);
   const [restoring, setRestoring] = useState(false);
@@ -242,19 +244,31 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
       </div>
 
       {tab === 'profile' && <BusinessProfile supabase={supabase} businessId={businessId} />}
-      {tab === 'history' && <ContactHistory supabase={supabase} businessId={businessId} refreshKey={historyKey} />}
+      {tab === 'history' && (
+        <div className="space-y-4">
+          <div>
+            <h3 className="font-display font-semibold text-sm mb-2 text-slate-400">In use now</h3>
+            <ContactTiles supabase={supabase} businessId={businessId} mode="history" refreshKey={historyKey} />
+          </div>
+          <div>
+            <h3 className="font-display font-semibold text-sm mb-2 text-slate-400">Changes</h3>
+            <ContactHistory supabase={supabase} businessId={businessId} refreshKey={historyKey} initial={historyFilter} />
+          </div>
+        </div>
+      )}
       {tab === 'overview' && (<Card className="section-anchor" id="section-overview">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-display font-semibold text-lg">{business.name}</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{business.email ?? 'No email'} · {business.phone ?? 'No phone'}</p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
-              <button type="button" onClick={() => setChangeEmail(true)} className="text-xs text-field-500 hover:underline min-h-[28px]">Change email</button>
-              <button type="button" onClick={() => setChangePhone(true)} className="text-xs text-field-500 hover:underline min-h-[28px]">Change phone</button>
-            </div>
             <p className="text-xs text-slate-500 mt-0.5">Registered {new Date(business.created_at).toLocaleDateString()}</p>
           </div>
           <StatusBadge status={business.status} />
+        </div>
+
+        <div className="mt-4">
+          <ContactTiles supabase={supabase} businessId={businessId} mode="overview" refreshKey={historyKey}
+            onChangeEmail={() => setChangeEmail(true)} onChangePhone={() => setChangePhone(true)}
+            onHistory={(k) => { setHistoryFilter(k); setTab('history'); }} />
         </div>
 
         <div className="flex flex-wrap items-center gap-2 mt-4">

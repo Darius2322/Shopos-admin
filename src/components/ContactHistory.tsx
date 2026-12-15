@@ -9,10 +9,10 @@ const ROLE: Record<string, string> = { admin: 'Platform admin', user: 'The user 
 const isEmail = (k: string) => k.endsWith('email');
 
 /** Every email and phone change for one business and its people: when, from what to what, and who did it (admin, the user in the app, or a team member). */
-export function ContactHistory({ supabase, businessId, refreshKey }: { supabase: SupabaseClient; businessId: string; refreshKey: number }) {
+export function ContactHistory({ supabase, businessId, refreshKey, initial = 'all' }: { supabase: SupabaseClient; businessId: string; refreshKey: number; initial?: 'all' | 'email' | 'phone' }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState('');
-  const [show, setShow] = useState<'all' | 'email' | 'phone'>('all');
+  const [show, setShow] = useState<'all' | 'email' | 'phone'>(initial);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
