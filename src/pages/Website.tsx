@@ -130,19 +130,20 @@ function checkSocial(id: string, raw: string): { url?: string; error?: string } 
 /** Social media accounts. Each link added here appears as an icon on the website's Contact page and footer, and on the booking site. Leave a box empty to hide that icon. */
 function SocialLinks({ supabase }: { supabase: SupabaseClient }) {
   const [vals, setVals] = useState<Record<string, string> | null>(null);
+  const [off, setOff] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ok, setOk] = useState(false);
   useEffect(() => {
     void supabase.from('platform_settings').select('social_links').eq('id', 'default').maybeSingle().then(({ data }) => {
-      const m: Record<string, string> = {};
-      for (const l of (Array.isArray(data?.social_links) ? data.social_links : []) as { platform: string; url: string }[]) m[l.platform] = l.url;
-      setVals(m);
+      const m: Record<string, string> = {}; const o: Record<string, boolean> = {};
+      for (const l of (Array.isArray(data?.social_links) ? data.social_links : []) as { platform: string; url: string; enabled?: boolean }[]) { m[l.platform] = l.url; if (l.enabled === false) o[l.platform] = true; }
+      setVals(m); setOff(o);
     });
   }, [supabase]);
   if (!vals) return <Skeleton />;
   async function save() {
     if (!vals) return; setBusy(true); setErr(null); setOk(false);
-    const list: { platform: string; url: string }[] = []; const problems: string[] = [];
-    for (const s of SOCIALS) { const r = checkSocial(s.id, vals[s.id] ?? ''); if (r.error) problems.push(r.error); else if (r.url) list.push({ platform: s.id, url: r.url }); }
+    const list: { platform: string; url: string; enabled: boolean }[] = []; const problems: string[] = [];
+    for (const s of SOCIALS) { const r = checkSocial(s.id, vals[s.id] ?? ''); if (r.error) problems.push(r.error); else if (r.url) list.push({ platform: s.id, url: r.url, enabled: !off[s.id] }); }
     if (problems.length) { setErr(problems.join(' ')); setBusy(false); return; }
     const { error } = await supabase.from('platform_settings').update({ social_links: list }).eq('id', 'default');
     setBusy(false);
@@ -150,10 +151,18 @@ function SocialLinks({ supabase }: { supabase: SupabaseClient }) {
   }
   return (
     <Card className="space-y-3">
-      <div><h3 className="font-medium flex items-center gap-1.5"><Share2 className="w-4 h-4" /> Social media</h3><p className="text-xs text-slate-400">Paste the link to each account. It shows as an icon on the website (Contact page and footer) and on the booking site, and opens your account when tapped. Leave a box empty to hide that icon.</p></div>
+      <div><h3 className="font-medium flex items-center gap-1.5"><Share2 className="w-4 h-4" /> Social media</h3><p className="text-xs text-slate-400">Paste the link to each account. It shows as an icon on the website (Contact page and footer) and on the booking site, and opens your account when tapped. Use the switch to show or hide an icon without losing its link. Leave a box empty to remove it.</p></div>
       {SOCIALS.map((s) => (
-        <label key={s.id} className="block"><span className="block text-xs text-slate-400 mb-1">{s.label}</span>
-          <input className="input" inputMode="url" autoComplete="off" value={vals[s.id] ?? ''} onChange={(e) => setVals({ ...vals, [s.id]: e.target.value })} placeholder={s.hint} /></label>
+        <div key={s.id}>
+          <div className="flex items-center justify-between gap-3 mb-1">
+            <span className="text-xs text-slate-400">{s.label}{(vals[s.id] ?? '').trim() && off[s.id] ? ' (hidden on the website)' : ''}</span>
+            <button type="button" role="switch" aria-checked={!off[s.id]} aria-label={`Show ${s.label} on the website`} onClick={() => setOff({ ...off, [s.id]: !off[s.id] })}
+              className={`relative w-10 h-6 rounded-full transition-colors shrink-0 ${off[s.id] ? 'bg-slate-600' : 'bg-field-600'}`}>
+              <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${off[s.id] ? '' : 'translate-x-4'}`} />
+            </button>
+          </div>
+          <input className="input" inputMode="url" autoComplete="off" value={vals[s.id] ?? ''} onChange={(e) => setVals({ ...vals, [s.id]: e.target.value })} placeholder={s.hint} />
+        </div>
       ))}
       <ErrorText>{err}</ErrorText>
       <div className="flex items-center gap-3"><button onClick={() => void save()} disabled={busy} className="btn-primary text-sm">{busy ? 'Saving…' : 'Save'}</button>{ok && <span className="text-sm text-field-600" role="status">Saved. The website shows it right away.</span>}</div>

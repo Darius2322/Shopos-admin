@@ -8,7 +8,7 @@ import { useBadges, refreshBadges, BadgeDot } from '../lib/badges';
 import { askConfirm } from '../lib/dialog';
 
 interface Service { key: string; label: string; description: string | null }
-interface Pkg { id: string; name: string; tagline: string | null; description: string | null; price: number; yearly_price?: number | null; currency: string; validity_months: number | null; validity_days: number | null; features: string[]; service_keys: string[]; highlighted: boolean; is_public: boolean; is_active: boolean; sort: number }
+interface Pkg { id: string; name: string; tagline: string | null; description: string | null; price: number; yearly_price?: number | null; currency: string; validity_months: number | null; validity_days: number | null; features: string[]; service_keys: string[]; highlighted: boolean; is_public: boolean; is_active: boolean; sort: number; max_uses_per_business?: number | null }
 interface BizRow { business_id: string; name: string; status: string; package_id: string | null; package_name: string | null; price: number | null; currency: string | null; ends_at: string | null; days_left: number | null; state: string; pending_request: boolean }
 interface Offer { id: string; name: string; message: string | null; starts_at: string; ends_at: string; service_keys: string[]; opens_app: boolean; ended_early_at: string | null }
 interface Req { id: string; business_id: string; business_name: string; owner_email: string | null; package_id: string | null; package_name: string | null; kind: string; note: string | null; status: string; admin_note: string | null; created_at: string; current_ends_at: string | null }
@@ -97,7 +97,7 @@ function PackageDetailModal({ supabase, pkg, services, onClose, onEdit, onArchiv
   useEffect(() => { void supabase.rpc('admin_package_detail', { p_id: pkg.id }).then(({ data, error }) => { if (error) setErr(friendlyError(error, 'Could not load the details.')); else setDet(data as PkgDetail); }); }, [supabase, pkg.id]);
   return (
     <Modal title={pkg.name} onClose={onClose} label="Package details">
-      <p className="text-xs text-slate-400">{money(pkg.price, pkg.currency)} · {validity(pkg.validity_months, pkg.validity_days)} · {pkg.is_active ? 'Active' : 'Archived'} · {pkg.is_public ? 'Shown on website' : 'Hidden from website'}</p>
+      <p className="text-xs text-slate-400">{money(pkg.price, pkg.currency)} · {validity(pkg.validity_months, pkg.validity_days)} · {pkg.is_active ? 'Active' : 'Archived'} · {pkg.is_public ? 'Shown on website' : 'Hidden from website'}{pkg.max_uses_per_business ? ` · Limit ${pkg.max_uses_per_business} per business` : ''}</p>
       <div className="flex flex-wrap gap-1.5">{pkg.service_keys.length === 0 ? <span className="text-xs text-slate-500">Core features only</span> : pkg.service_keys.map((k) => <span key={k} className="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{services.find((x) => x.key === k)?.label ?? k}</span>)}</div>
       <ErrorText>{err}</ErrorText>
       {!det && !err ? <Skeleton rows={2} /> : det && (<>
@@ -128,6 +128,7 @@ function PackagesTab({ supabase, pkgs, services, reload }: { supabase: SupabaseC
   const [view, setView] = useState<Pkg | null>(null);
   const [priceTxt, setPriceTxt] = useState('');
   const [yearTxt, setYearTxt] = useState('');
+  const [limitTxt, setLimitTxt] = useState('');
   const [valTxt, setValTxt] = useState('');
   const [unit, setUnit] = useState<'days' | 'months' | 'years' | 'life'>('months');
   const [counts, setCounts] = useState<Record<string, number>>({});
@@ -137,7 +138,7 @@ function PackagesTab({ supabase, pkgs, services, reload }: { supabase: SupabaseC
   const [err, setErr] = useState<string | null>(null);
 
   function open(p: Pkg) {
-    setEdit({ ...p }); setFeatText((p.features ?? []).join('\n')); setErr(null);
+    setEdit({ ...p }); setFeatText((p.features ?? []).join('\n')); setErr(null); setLimitTxt(p.max_uses_per_business ? String(p.max_uses_per_business) : '');
     setPriceTxt(p.id ? String(p.price) : ''); setYearTxt(p.yearly_price ? String(p.yearly_price) : ''); const yrs = !p.validity_days && p.validity_months !== null && p.validity_months > 0 && p.validity_months % 12 === 0;
     setUnit(p.validity_days ? 'days' : p.validity_months === null ? 'life' : yrs ? 'years' : 'months');
     setValTxt(p.validity_days ? String(p.validity_days) : p.validity_months !== null ? String(yrs ? p.validity_months / 12 : p.validity_months) : '');
@@ -154,8 +155,10 @@ function PackagesTab({ supabase, pkgs, services, reload }: { supabase: SupabaseC
     if (unit === 'days' && !(n >= 1 && n <= 3650)) { setErr('Enter how many days it lasts (1 to 3650).'); return; }
     if (unit === 'months' && !(n >= 1 && n <= 120)) { setErr('Enter how many months it lasts (1 to 120).'); return; }
     if (unit === 'years' && !(n >= 1 && n <= 10)) { setErr('Enter how many years it lasts (1 to 10).'); return; }
+    const limit = limitTxt.trim() === '' ? null : Number(limitTxt);
+    if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= 20)) { setErr('Enter how many times one business can get this package (1 to 20), or leave it empty for no limit.'); return; }
     setBusy('save'); setErr(null);
-    const pay = { ...edit, price, yearly_price: yearly, validity_days: unit === 'days' ? n : null, validity_months: life ? null : unit === 'days' ? null : unit === 'years' ? n * 12 : n };
+    const pay = { ...edit, price, yearly_price: yearly, max_uses_per_business: limit, validity_days: unit === 'days' ? n : null, validity_months: life ? null : unit === 'days' ? null : unit === 'years' ? n * 12 : n };
     const { error } = await supabase.rpc('admin_save_package', { p: { ...pay, id: edit.id || null, features: featText.split('\n').map((s) => s.trim()).filter(Boolean) } });
     if (error) setErr(friendlyError(error, 'Could not save this package.')); else { setEdit(null); setView(null); await reload(); }
     setBusy(null);
@@ -215,6 +218,7 @@ function PackagesTab({ supabase, pkgs, services, reload }: { supabase: SupabaseC
                 </div>
               </div>
             </div>
+            <label className="block"><span className="block text-xs text-slate-400 mb-1">Limit per business. How many times one business can be given this package (for a free gift, 1 or 2). Leave empty for no limit.</span><input className="input" type="text" inputMode="numeric" placeholder="No limit" aria-label="Times one business can get this package" value={limitTxt} onChange={(e) => { if (/^\d{0,2}$/.test(e.target.value)) setLimitTxt(e.target.value); }} /></label>
             <label className="block"><span className="block text-xs text-slate-400 mb-1">What it includes (one per line)</span><textarea className="input min-h-[96px]" value={featText} onChange={(e) => setFeatText(e.target.value)} placeholder={'Unlimited sales\n2 staff accounts'} /></label>
             <label className="block"><span className="block text-xs text-slate-400 mb-1">More details</span><textarea className="input min-h-[72px]" value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} maxLength={1500} /></label>
             <div>

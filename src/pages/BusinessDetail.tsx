@@ -12,6 +12,8 @@ import { Branch, Business, BusinessStatus, OtpStatusRow, Profile } from '../lib/
 import { describeError } from '../lib/errors';
 import { supabaseUrl } from '../lib/supabase';
 import { DeletePasswordField } from '../components/DeletePasswordField';
+import { ChangeUserEmail } from '../components/ChangeUserEmail';
+import { ChangeBusinessPhone } from '../components/ChangeBusinessPhone';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -33,6 +35,8 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
   const [activity, setActivity] = useState<{ occurred_at: string; kind: string; detail: string | null; actor_name: string | null; was_offline: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>('profile');
+  const [changeEmail, setChangeEmail] = useState(false);
+  const [changePhone, setChangePhone] = useState(false);
   const [consents, setConsents] = useState<{ full_name: string | null; email: string | null; document_version: string; context: string; accepted_at: string; user_agent: string | null }[]>([]);
   const [deletions, setDeletions] = useState<{ id: string; action: string; scope: string; email: string | null; reason: string | null; created_at: string }[]>([]);
   const [restoring, setRestoring] = useState(false);
@@ -223,6 +227,8 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
         </Card>
       )}
 
+      {changeEmail && <ChangeUserEmail supabase={supabase} businessId={businessId} name={business.name} onClose={() => setChangeEmail(false)} />}
+      {changePhone && <ChangeBusinessPhone supabase={supabase} businessId={businessId} name={business.name} current={business.phone ?? null} onClose={() => setChangePhone(false)} onDone={(ph) => { setBusiness((b) => (b ? { ...b, phone: ph } : b)); void load(); }} />}
       <div role="tablist" aria-label="Business sections" className="flex gap-1 overflow-x-auto border-b border-slate-800 -mx-1 px-1 sticky top-0 z-10 bg-ink/95 backdrop-blur">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
@@ -238,6 +244,10 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
           <div>
             <h2 className="font-display font-semibold text-lg">{business.name}</h2>
             <p className="text-xs text-slate-400 mt-0.5">{business.email ?? 'No email'} · {business.phone ?? 'No phone'}</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
+              <button type="button" onClick={() => setChangeEmail(true)} className="text-xs text-field-500 hover:underline min-h-[28px]">Change email</button>
+              <button type="button" onClick={() => setChangePhone(true)} className="text-xs text-field-500 hover:underline min-h-[28px]">Change phone</button>
+            </div>
             <p className="text-xs text-slate-500 mt-0.5">Registered {new Date(business.created_at).toLocaleDateString()}</p>
           </div>
           <StatusBadge status={business.status} />

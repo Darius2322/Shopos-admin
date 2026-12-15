@@ -16,7 +16,7 @@ async function call(supabase: SupabaseClient, body: Record<string, unknown>): Pr
 
 /** For someone who forgot which email they signed up with: a platform admin changes it.
  * Needs the admin's own password and a written reason. The person is signed out everywhere and both addresses get a notice. */
-export function ChangeUserEmail({ supabase, userId, name, onClose }: { supabase: SupabaseClient; userId: string; name: string; onClose: () => void }) {
+export function ChangeUserEmail({ supabase, userId, businessId, name, onClose }: { supabase: SupabaseClient; userId?: string; businessId?: string; name: string; onClose: () => void }) {
   const [current, setCurrent] = useState<string | null>(null);
   const [newEmail, setNewEmail] = useState('');
   const [reason, setReason] = useState('');
@@ -27,13 +27,13 @@ export function ChangeUserEmail({ supabase, userId, name, onClose }: { supabase:
 
   useEffect(() => {
     let live = true;
-    void call(supabase, { action: 'lookup', userId }).then((r) => { if (!live) return; if (r.error) setErr(r.error); else setCurrent(r.currentEmail ?? ''); });
+    void call(supabase, { action: 'lookup', userId, businessId }).then((r) => { if (!live) return; if (r.error) setErr(r.error); else setCurrent(r.currentEmail ?? ''); });
     return () => { live = false; };
   }, [supabase, userId]);
 
   async function save() {
     setErr(''); setBusy(true);
-    const r = await call(supabase, { userId, newEmail, reason, adminPassword: password });
+    const r = await call(supabase, { userId, businessId, newEmail, reason, adminPassword: password });
     setBusy(false);
     if (r.error) { setErr(r.error); return; }
     setPassword(''); setDone(true);
