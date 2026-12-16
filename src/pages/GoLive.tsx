@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers } from 'lucide-react';
+import { Rocket, ExternalLink, RefreshCw, CheckCircle2, XCircle, Smartphone, History, Link2, ScrollText, LayoutDashboard, Undo2, Copy, Activity, MonitorSmartphone, ShieldCheck, Bell, BarChart3, Loader2, Layers, Tag } from 'lucide-react';
 import { Card, Modal, Skeleton } from '../components/ui';
 import { askConfirm, showAlert } from '../lib/dialog';
 import { PlatformAnalytics } from '../components/PlatformAnalytics';
 import LiveBuilds from './LiveBuilds';
+import Versions from './Versions';
 import ScreenPreviews from './ScreenPreviews';
 import EmailPreviews from './EmailPreviews';
 import BackendPanel from './BackendPanel';
@@ -25,7 +26,7 @@ interface Meta { version?: string; builtAt?: string; size?: number; sha256?: str
 interface Run { id: number; number: number; status: string; conclusion: string | null; at: string; url: string }
 interface Ping { url: string; ok: boolean; status: number; ms: number }
 interface LogRow { id: string; at: string; app: string; action: string; from_sha: string | null; to_sha: string | null; note: string | null }
-export type Sub = 'environments' | 'builds' | 'overview' | 'analytics' | 'release' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
+export type Sub = 'environments' | 'builds' | 'overview' | 'analytics' | 'release' | 'versions' | 'history' | 'apps' | 'safety' | 'preview' | 'links' | 'activity';
 type Any = Record<string, any>;
 
 type Area = 'pos' | 'booking' | 'website' | 'infra';
@@ -176,7 +177,7 @@ function span(from?: string | null, to: number | string = Date.now()) {
   return `${m} min`;
 }
 const mb = (n?: number) => (n ? `${(n / 1048576).toFixed(1)} MB` : '—');
-const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
+const SUBS: [Sub, string, typeof Rocket][] = [['environments', 'Environments', Layers], ['overview', 'Overview', LayoutDashboard], ['analytics', 'Analytics', BarChart3], ['release', 'Release', Rocket], ['versions', 'Versions', Tag], ['history', 'History & roll back', History], ['apps', 'Apps', Smartphone], ['safety', 'Data safety', ShieldCheck], ['preview', 'Preview', MonitorSmartphone], ['links', 'Links', Link2], ['activity', 'Activity log', ScrollText]];
 
 
 const DEVICES: { id: string; label: string; w: number; h: number }[] = [
@@ -309,7 +310,16 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
   const call = useCallback(async (body: Any): Promise<Any> => {
     const { data, error } = await supabase.functions.invoke('github-release', { body });
     if (error) return { error: 'failed' };
-    return (data ?? {}) as Any;
+    const res = (data ?? {}) as Any;
+    // A release to production got its number the moment it was recorded. Write its notes from the real commits and report the number.
+    if (res.ok && !res.nothing && body.repo === APP_REPO && (body.action === 'promote' || body.action === 'release_one' || body.action === 'rollback')) {
+      try {
+        const f = await Promise.race([supabase.functions.invoke('release-versions', { body: { action: 'fill' } }), new Promise<null>((r) => window.setTimeout(() => r(null), 9000))]);
+        const v = (f && (f as { data?: { version?: string } }).data?.version) || undefined;
+        if (v) res.version = v;
+      } catch { /* the release is done; the notes can be filled later from the Versions page */ }
+    }
+    return res;
   }, [supabase]);
 
   const loadAll = useCallback(async () => {
@@ -370,7 +380,7 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
     const st = which === 'web' ? web : adm; if (!st?.staging) return false;
     const d = await call({ action: 'promote', repo: which === 'web' ? APP_REPO : ADMIN_REPO, app: which, message: `Release: ${st.staging.message}`.slice(0, 150) });
     if (d.error) { fail(d.error); return false; }
-    setDone(d.nothing ? 'Production already has everything from staging.' : `Released to production (${d.short}). It is live in about a minute.`); return true;
+    setDone(d.nothing ? 'Production already has everything from staging.' : `Released to production${d.version ? ` as v${d.version}` : ''} (${d.short}). It is live in about a minute.`); return true;
   }
   async function releaseOne(which: 'web' | 'admin') {
     const st = which === 'web' ? web : adm; if (!st) return;
@@ -554,7 +564,7 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
     const d = await call({ action: 'rollback', repo: which === 'web' ? APP_REPO : ADMIN_REPO, app: which, sha: c.sha });
     setBusy(false);
     if (d.error) { fail(d.error); return; }
-    setDone(`Production is going back to ${d.backTo}. It is live in about a minute.`); void loadAll(); void loadHist(which);
+    setDone(`Production is going back to ${d.backTo}${d.version ? `, recorded as v${d.version}` : ''}. It is live in about a minute.`); void loadAll(); void loadHist(which);
   }
   async function tellPhones(apps: 'all' | 'owner' | 'admin' | 'booker') {
     if (!(await askConfirm('Send a notification to the phones that have the selected Android app(s), telling them a new version is ready?'))) return;
@@ -751,6 +761,8 @@ export default function GoLive({ supabase, onGoNotifications, sub, onSub }: { su
         {relTab === 'schedule' && renderSchedule()}
         {relTab === 'previous' && renderPrevious()}
       </div>}
+
+      {sub === 'versions' && <Versions supabase={supabase} />}
 
       {sub === 'history' && <div className="space-y-3">
         <div className="flex flex-wrap gap-2">{([['website', 'Website'], ['owner', 'Owner app (POS)'], ['booker', 'Booker app'], ['admin', 'Admin portal']] as const).map(([k, l]) => <button key={k} onClick={() => setHistProd(k)} className={`text-xs px-3 py-1.5 rounded-full border ${histProd === k ? 'bg-field-500 text-white border-field-500' : 'border-slate-600 text-slate-300'}`}>{l}</button>)}</div>

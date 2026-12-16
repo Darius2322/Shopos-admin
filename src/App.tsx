@@ -166,11 +166,11 @@ function PageTitle({ tab, wide }: { tab: Tab; wide: boolean }) {
   );
 }
 
-const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
+const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overview', gl_builds: 'builds', gl_release: 'release', gl_versions: 'versions', gl_history: 'history', gl_apps: 'apps', gl_safety: 'safety', gl_preview: 'preview', gl_links: 'links', gl_activity: 'activity', gl_analytics: 'analytics' };
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
 const TAB_LABELS: Record<Tab, string> = {
-  fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
+  fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_versions: 'Go live: Versions', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
 };
