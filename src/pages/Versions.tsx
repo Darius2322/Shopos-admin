@@ -7,7 +7,7 @@ import { ChangeDialog, Field } from '../components/ChangeDialog';
 interface Row { id: string; version: string; summary: string; release_notes: string | null; release_date: string; commit_sha: string | null; created_at: string; notes_filled: boolean }
 interface Info {
   nextVersion: string;
-  production: { version: string | null; matched: boolean; sha: string; short: string; message: string; date: string | null; summary: string | null };
+  production: { version: string | null; matched: boolean; sha: string; short: string; message: string; date: string | null; summary: string | null; notes?: string | null };
   staging: { sha: string; short: string; message: string; date: string | null } | null;
   ahead: number; inSync: boolean; stagingLabel: string | null; pending: string[];
   pendingCommits: { short: string; message: string; date: string | null }[];
@@ -46,6 +46,7 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
   const [nextErr, setNextErr] = useState('');
   const [edit, setEdit] = useState<Row | null>(null);
   const [filling, setFilling] = useState<string | null>(null);
+  const [tab, setTab] = useState<'overview' | 'next' | 'history'>('overview');
 
   const load = useCallback(async () => {
     setBusy(true); setErr('');
@@ -89,12 +90,20 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
       </div>
       <ErrorText>{err}</ErrorText>
 
+      <div role="tablist" aria-label="Versions" className="flex gap-1 border-b border-slate-700/60 overflow-x-auto">
+        {([['overview', 'Overview'], ['next', `Next release${info.pending.length ? ` (${info.pending.length})` : ''}`], ['history', `History (${info.releases.length})`]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap px-4 min-h-[44px] text-sm font-medium border-b-2 -mb-px transition-colors ${tab === k ? 'border-field-500 text-ink' : 'border-transparent text-slate-400 hover:text-ink'}`}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'overview' && <>
       <div className="grid md:grid-cols-2 gap-3">
         <Card className="p-4 space-y-1.5">
           <div className="text-[11px] uppercase tracking-wide text-slate-500">Production · what users have</div>
           <div className="text-3xl font-display font-semibold tnum">{p.version ? `v${p.version}` : 'No number yet'}</div>
           <div className="text-xs text-slate-400">Commit <span className="font-mono">{p.short}</span> · {when(p.date)}</div>
           <div className="text-sm text-slate-300 break-words">{p.summary || p.message}</div>
+          {p.notes && <div className="pt-1.5"><NoteList text={p.notes} /></div>}
           {!p.matched && <p className="text-xs text-amber-500">This code was released before numbers were recorded. The next release gets a number.</p>}
         </Card>
         <Card className="p-4 space-y-1.5">
@@ -114,6 +123,23 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
         </div>
       </div>
 
+
+      <Card className="p-4">
+        <div className="text-sm font-medium mb-2">Running right now</div>
+        <div className="grid sm:grid-cols-2 gap-3 text-xs">
+          {([['Production', info.running.production, info.runningMatches.production], ['Staging', info.running.staging, info.runningMatches.staging]] as const).map(([label, r, ok]) => (
+            <div key={label} className="rounded-lg border border-slate-700/60 p-3">
+              <div className="flex items-center justify-between"><span className="text-slate-400">{label}</span>
+                {ok === null ? <span className="text-slate-500">unknown</span> : ok ? <span className="text-emerald-400">up to date</span> : <span className="text-amber-500">still building or older</span>}</div>
+              <div className="mt-1">Commit <span className="font-mono">{r?.commit?.slice(0, 7) ?? '—'}</span> · built {when(r?.builtAt)}</div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      </>}
+
+      {tab === 'next' && <>
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><div className="text-sm font-medium">Next release number</div><div className="text-2xl font-display font-semibold tnum">v{info.nextVersion}</div></div>
@@ -142,21 +168,10 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
         </div>
       </Card>
 
-      <Card className="p-4">
-        <div className="text-sm font-medium mb-2">Running right now</div>
-        <div className="grid sm:grid-cols-2 gap-3 text-xs">
-          {([['Production', info.running.production, info.runningMatches.production], ['Staging', info.running.staging, info.runningMatches.staging]] as const).map(([label, r, ok]) => (
-            <div key={label} className="rounded-lg border border-slate-700/60 p-3">
-              <div className="flex items-center justify-between"><span className="text-slate-400">{label}</span>
-                {ok === null ? <span className="text-slate-500">unknown</span> : ok ? <span className="text-emerald-400">up to date</span> : <span className="text-amber-500">still building or older</span>}</div>
-              <div className="mt-1">Commit <span className="font-mono">{r?.commit?.slice(0, 7) ?? '—'}</span> · built {when(r?.builtAt)}</div>
-            </div>
-          ))}
-        </div>
-      </Card>
+      </>}
 
-      <div>
-        <h3 className="font-display font-semibold text-sm mb-2 text-slate-400">All releases</h3>
+      {tab === 'history' &&       <div>
+        
         {info.releases.length === 0 && <Card className="p-5 text-center text-sm text-slate-400">No releases recorded yet. The next release you make gets its number and notes here.</Card>}
         <ol className="space-y-2.5">
           {info.releases.map((r, i) => (
@@ -176,7 +191,7 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
             </Card></li>
           ))}
         </ol>
-      </div>
+      </div>}
 
       {edit && <EditNotes supabase={supabase} row={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void load(); }} />}
     </div>
