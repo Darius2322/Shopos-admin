@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Tag, Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2, Layers } from 'lucide-react';
+import { MessageSquareText, KeyRound, Tag, Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2, Layers } from 'lucide-react';
 
 import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
 import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges } from '../lib/badges';
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage';
+export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'apiaccess';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -19,6 +19,8 @@ export const TABS: [Tab, string, any][] = [
   ['statuspage', 'Public status page', Globe],
   ['bookings', 'Bookings', CalendarCheck],
   ['mpesa', 'Payments', Wallet],
+  ['credits', 'Message credit', MessageSquareText],
+  ['apiaccess', 'API access', KeyRound],
   ['packages', 'Packages', Package],
   ['businesstypes', 'Business Types', Palette],
   ['softdelete', 'Soft Delete', Trash2],
@@ -68,14 +70,14 @@ interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
   { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
-  { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages'] },
+  { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'credits', 'packages'] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
   { id: 'status', label: 'Status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage'] },
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_builds', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_apps', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apiaccess', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
