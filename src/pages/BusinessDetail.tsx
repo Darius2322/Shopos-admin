@@ -13,6 +13,7 @@ import { describeError } from '../lib/errors';
 import { supabaseUrl } from '../lib/supabase';
 import { DeletePasswordField } from '../components/DeletePasswordField';
 import { ChangeUserEmail } from '../components/ChangeUserEmail';
+import { MessageCreditCard } from '../components/MessageCreditCard';
 import { ChangeBusinessPhone } from '../components/ChangeBusinessPhone';
 import { ContactHistory } from '../components/ContactHistory';
 import { ContactTiles } from '../components/ContactTiles';
@@ -256,6 +257,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
           </div>
         </div>
       )}
+      {tab === 'overview' && <div className="mb-2"><MessageCreditCard supabase={supabase} businessId={businessId} /></div>}
       {tab === 'overview' && (<Card className="section-anchor" id="section-overview">
         <div className="flex items-start justify-between gap-3">
           <div>

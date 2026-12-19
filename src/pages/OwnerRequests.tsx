@@ -8,6 +8,7 @@ import { OwnerRequest } from '../lib/types';
 import { supabaseUrl } from '../lib/supabase';
 import { askConfirm } from '../lib/dialog';
 import { InstantSignupCard } from '../components/InstantSignupCard';
+import { PortalSwitchCard } from '../components/PortalSwitchCard';
 import { SignupActivity } from '../components/SignupActivity';
 
 export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }) {
@@ -97,6 +98,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
       <ErrorText>{error}</ErrorText>
       {!openReq && <>
       <InstantSignupCard supabase={supabase} />
+      <PortalSwitchCard supabase={supabase} />
       <SignupActivity supabase={supabase} />
       <h2 className="font-display font-semibold text-lg mb-1">Owner sign-up requests</h2>
       {requests.length === 0 && <EmptyState message="No requests." />}
