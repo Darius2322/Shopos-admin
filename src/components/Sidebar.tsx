@@ -6,7 +6,7 @@ import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'apiaccess';
+export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'wa_access';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -20,7 +20,10 @@ export const TABS: [Tab, string, any][] = [
   ['bookings', 'Bookings', CalendarCheck],
   ['mpesa', 'Payments', Wallet],
   ['credits', 'Message credit', MessageSquareText],
-  ['apiaccess', 'API access', KeyRound],
+  ['api_apps', 'Applications', Users],
+  ['api_keys', 'Keys & usage', KeyRound],
+  ['api_settings', 'Settings', Settings],
+  ['wa_access', 'WhatsApp access', MessageSquareText],
   ['packages', 'Packages', Package],
   ['businesstypes', 'Business Types', Palette],
   ['softdelete', 'Soft Delete', Trash2],
@@ -69,7 +72,8 @@ interface SidebarProps {
 interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
-  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
+  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'wa_access', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
+  { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_settings'] },
   { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'credits', 'packages'] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
@@ -77,7 +81,7 @@ const GROUPS: Group[] = [
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_builds', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_apps', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apiaccess', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
