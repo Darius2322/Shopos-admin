@@ -13,7 +13,7 @@ export const Toggle = ({ on, onClick, label, disabled }: { on: boolean; onClick:
 export function CopyBtn({ text, label = 'Copy', primary = false }: { text: string; label?: string; primary?: boolean }) {
   const [done, setDone] = useState(false);
   async function go() { try { await navigator.clipboard.writeText(text); setDone(true); window.setTimeout(() => setDone(false), 1800); } catch { /* copy by hand */ } }
-  return <button type="button" onClick={() => void go()} className={`${primary ? 'btn-primary' : 'btn-secondary'} text-xs px-3 py-1.5 inline-flex items-center gap-1.5`}>{done ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{done ? 'Copied' : label}</button>;
+  return <button type="button" onClick={() => void go()} className={`btn-chip ${primary ? 'btn-chip-primary' : ''}`}>{done ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{done ? 'Copied' : label}</button>;
 }
 
 /** A secret that stays hidden until Show is pressed. Copy works without showing it. */
@@ -22,10 +22,25 @@ export function SecretField({ value }: { value: string }) {
   return (
     <div className="flex items-stretch gap-2">
       <code className="flex-1 min-w-0 break-all rounded-lg bg-slate-800 px-3 py-2 text-xs select-all">{show ? value : 'shk_live_' + '•'.repeat(48)}</code>
-      <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show} className="btn-secondary text-xs px-3 inline-flex items-center gap-1.5">{show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}{show ? 'Hide' : 'Show'}</button>
+      <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show} className="btn-chip">{show ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}{show ? 'Hide' : 'Show'}</button>
       <CopyBtn text={value} primary />
     </div>
   );
 }
 
 export const curlFor = (key: string, path = '/me') => `curl "${API_BASE}${path}" \\\n  -H "Authorization: Bearer ${key}"`;
+
+export const RESOURCES: { path: string; label: string; scope: string; about: string }[] = [
+  { path: '/products', label: 'Products', scope: 'products:read', about: 'Name, price, stock level, category' },
+  { path: '/categories', label: 'Categories', scope: 'categories:read', about: 'Product categories' },
+  { path: '/branches', label: 'Branches', scope: 'branches:read', about: 'Shop branches' },
+  { path: '/customers', label: 'Customers', scope: 'customers:read', about: 'Name, phone, balance' },
+  { path: '/sales', label: 'Sales', scope: 'sales:read', about: 'Receipts with totals and dates' },
+  { path: '/debts', label: 'Debts', scope: 'debts:read', about: 'Who owes what' },
+  { path: '/expenses', label: 'Expenses', scope: 'expenses:read', about: 'Money spent' },
+];
+export const KEY_PLACEHOLDER = 'YOUR_API_KEY';
+export const jsFor = (path: string, key = KEY_PLACEHOLDER) => `const res = await fetch("${API_BASE}${path}", {\n  headers: { Authorization: "Bearer ${key}" },\n});\nconst data = await res.json();\nconsole.log(data);`;
+export const pyFor = (path: string, key = KEY_PLACEHOLDER) => `import requests\n\nres = requests.get(\n    "${API_BASE}${path}",\n    headers={"Authorization": "Bearer ${key}"},\n    timeout=20,\n)\nprint(res.json())`;
+
+export const Chevron = () => <span aria-hidden className="text-slate-400 text-lg leading-none">›</span>;

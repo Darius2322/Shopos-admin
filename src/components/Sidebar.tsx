@@ -6,7 +6,7 @@ import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'wa_access';
+export type Tab = 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -19,9 +19,15 @@ export const TABS: [Tab, string, any][] = [
   ['statuspage', 'Public status page', Globe],
   ['bookings', 'Bookings', CalendarCheck],
   ['mpesa', 'Payments', Wallet],
-  ['credits', 'Message credit', MessageSquareText],
+  ['credits', 'Credit requests', MessageSquareText],
+  ['msg_overview', 'Overview', BarChart3],
+  ['msg_activity', 'Activity', ScrollText],
+  ['msg_shops', 'Shops & limits', Store],
+  ['msg_settings', 'Settings', Settings],
   ['api_apps', 'Applications', Users],
   ['api_keys', 'Keys & usage', KeyRound],
+  ['api_commands', 'Commands', Terminal],
+  ['api_status', 'Live status', Activity],
   ['api_settings', 'Settings', Settings],
   ['wa_access', 'WhatsApp access', MessageSquareText],
   ['packages', 'Packages', Package],
@@ -72,9 +78,9 @@ interface SidebarProps {
 interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
-  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'wa_access', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
-  { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_settings'] },
-  { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'credits', 'packages'] },
+  { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
+  { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_commands', 'api_status', 'api_settings'] },
+  { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages', { id: 'messaging', label: 'Messaging', icon: MessageSquareText, tabs: ['msg_overview', 'msg_activity', 'msg_shops', 'credits', 'wa_access', 'msg_settings'] }] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
   { id: 'status', label: 'Status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage'] },
@@ -105,6 +111,20 @@ function NavList({ tab, onSelect, badges }: { tab: Tab; onSelect: (tab: Tab) => 
   const [openId, setOpenId] = useState<string | null>(() => groupOf(tab));
   const [sound, setSound] = useState(soundOn());
   useEffect(() => { setOpenId(groupOf(tab)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [tab]);
+  const item = (n: Tab) => (
+                  <li key={n}>
+                    <button onClick={() => onSelect(n)} aria-current={tab === n ? 'page' : undefined}
+                      className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-ink'}`}>
+                      <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
+                    </button>
+                  </li>
+  );
+  const subGroup = (sg: Group) => (
+    <li key={sg.id} className="pt-1.5">
+      <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5"><sg.icon className="w-3.5 h-3.5" />{sg.label}</div>
+      <ul className="ml-3 pl-2 border-l border-slate-700 space-y-0.5">{sg.tabs.map((x) => (isGroup(x) ? null : item(x)))}</ul>
+    </li>
+  );
   return (
     <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1" aria-label="Main menu">
       {GROUPS.map((g) => {
@@ -120,14 +140,7 @@ function NavList({ tab, onSelect, badges }: { tab: Tab; onSelect: (tab: Tab) => 
             </button>
             {expanded && (
               <ul className="pb-1.5 pl-[2.6rem] pr-1 space-y-0.5">
-                {flat(g).map((n) => (
-                  <li key={n}>
-                    <button onClick={() => onSelect(n)} aria-current={tab === n ? 'page' : undefined}
-                      className={`w-full flex items-center gap-2.5 px-3 h-10 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-400 hover:bg-slate-800 hover:text-ink'}`}>
-                      <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
-                    </button>
-                  </li>
-                ))}
+                {g.tabs.map((n) => (isGroup(n) ? subGroup(n) : item(n)))}
               </ul>
             )}
           </div>
@@ -160,6 +173,21 @@ function Rail({ tab, onSelect, onSignOut, badges, pinned, setPinned }: { tab: Ta
     window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on);
   }, [fly]);
   const open = GROUPS.find((g) => g.id === fly) ?? null;
+  const railItem = (n: Tab) => (
+                <li key={n}>
+                  <button role="menuitem" onClick={() => { setFly(null); onSelect(n); }} aria-current={tab === n ? 'page' : undefined}
+                    className={`w-full flex items-center gap-2.5 px-3 h-11 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-ink'}`}>
+                    {(() => { const I = iconOf(n); return <I className="w-4 h-4 shrink-0 opacity-80" />; })()}
+                    <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
+                  </button>
+                </li>
+  );
+  const railSub = (sg: Group) => (
+    <li key={sg.id} className="pt-2">
+      <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5"><sg.icon className="w-3.5 h-3.5" />{sg.label}</div>
+      <ul className="ml-3 pl-2 border-l border-slate-700 space-y-0.5">{sg.tabs.map((x) => (isGroup(x) ? null : railItem(x)))}</ul>
+    </li>
+  );
   return (
     <aside className="hidden md:flex md:flex-col w-16 shrink-0 h-dvh border-r border-slate-700 bg-paper relative z-40" aria-label="Menu">
       <div className="flex flex-col items-center gap-1 py-3 shrink-0">
@@ -187,15 +215,7 @@ function Rail({ tab, onSelect, onSignOut, badges, pinned, setPinned }: { tab: Ta
           <div className="absolute left-full top-0 h-dvh w-64 z-50 bg-paper border-r border-slate-700 shadow-2xl flex flex-col" role="menu" aria-label={open.label}>
             <div className="px-4 py-4 font-display font-semibold shrink-0 flex items-center gap-2"><open.icon className="w-4 h-4 text-field-500" />{open.label}</div>
             <ul className="flex-1 overflow-y-auto px-2 pb-3 space-y-0.5">
-              {flat(open).map((n) => (
-                <li key={n}>
-                  <button role="menuitem" onClick={() => { setFly(null); onSelect(n); }} aria-current={tab === n ? 'page' : undefined}
-                    className={`w-full flex items-center gap-2.5 px-3 h-11 rounded-lg text-sm text-left transition-colors ${tab === n ? 'bg-field-600 text-paper font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-ink'}`}>
-                    {(() => { const I = iconOf(n); return <I className="w-4 h-4 shrink-0 opacity-80" />; })()}
-                    <span className="flex-1 truncate">{label(n)}</span><BadgeDot n={badgeFor(badges, n)} />
-                  </button>
-                </li>
-              ))}
+              {open.tabs.map((n) => (isGroup(n) ? railSub(n) : railItem(n)))}
             </ul>
           </div>
         </>

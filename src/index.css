@@ -160,7 +160,19 @@ svg.lucide { stroke-width: 1.75; }
 /* Buttons and inputs: one height, one radius, one focus ring. */
 .btn-primary, .btn-secondary, .btn-danger { border-radius: var(--r-md); font-weight: 600; letter-spacing: 0; box-shadow: none; }
 .btn-primary { background-image: none; }
-.btn-secondary { background: transparent; border-color: var(--color-slate-700); }
+.btn-secondary { background: var(--color-slate-800); border: 1.5px solid var(--color-slate-600); color: var(--color-ink); }
+.btn-secondary:hover:not(:disabled) { border-color: var(--color-field-600); background: var(--color-slate-700); }
+/* Small action buttons that sit in rows. Visible as buttons, not as plain text. */
+.btn-chip { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.25rem; padding: .35rem .85rem; font-size: .8125rem; font-weight: 600; line-height: 1.2; color: var(--color-ink); background: var(--color-slate-800); border: 1.5px solid var(--color-slate-600); border-radius: var(--r-md); cursor: pointer; transition: border-color .15s, background-color .15s; }
+.btn-chip:hover:not(:disabled) { border-color: var(--color-field-600); background: var(--color-slate-700); }
+.btn-chip:disabled { opacity: .5; cursor: default; }
+.btn-chip-primary { color: var(--color-paper); background: var(--color-field-600); border-color: var(--color-field-600); }
+.btn-chip-primary:hover:not(:disabled) { background: var(--color-field-700); border-color: var(--color-field-700); }
+.btn-chip-danger { color: var(--color-rust-600); background: rgba(224,101,74,.1); border-color: rgba(224,101,74,.6); }
+.btn-chip-danger:hover:not(:disabled) { background: rgba(224,101,74,.2); border-color: var(--color-rust-600); }
+html.light .btn-chip-primary { color: #fff; }
+.row-link { cursor: pointer; transition: background-color .15s, border-color .15s; }
+.row-link:hover { background: var(--color-slate-700); }
 .input { border-radius: var(--r-md); }
 :focus-visible { outline: 2px solid var(--color-field-600); outline-offset: 2px; }
 html.light .btn-primary { background: #1f6f47; color: #fff; }

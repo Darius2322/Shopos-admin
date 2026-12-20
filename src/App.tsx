@@ -51,7 +51,8 @@ import AppsAndUpdates from './pages/AppsAndUpdates';
 import Monitor from './pages/Monitor';
 import Mpesa from './pages/Mpesa';
 import CreditRequests from './pages/CreditRequests';
-import { ApiApplications, ApiKeys, ApiSettings } from './pages/ApiAdmin';
+import { ApiApplications, ApiKeys, ApiSettings, ApiCommands, ApiLiveStatus } from './pages/ApiAdmin';
+import { MsgOverview, MsgActivity, MsgShops, MsgSettings } from './pages/Messaging';
 import WhatsAppAccess from './pages/WhatsAppAccess';
 import Assistant from './pages/Assistant';
 import { friendlyError } from './lib/friendlyError';
@@ -173,7 +174,7 @@ const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overvie
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
 const TAB_LABELS: Record<Tab, string> = {
-  credits: 'Message credit', api_apps: 'API: Applications', api_keys: 'API: Keys & usage', api_settings: 'API: Settings', wa_access: 'WhatsApp access', fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_versions: 'Go live: Versions', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
+  credits: 'Messaging: Credit requests', msg_overview: 'Messaging: Overview', msg_activity: 'Messaging: Activity', msg_shops: 'Messaging: Shops & limits', msg_settings: 'Messaging: Settings', api_commands: 'API: Commands', api_status: 'API: Live status', api_apps: 'API: Applications', api_keys: 'API: Keys & usage', api_settings: 'API: Settings', wa_access: 'WhatsApp access', fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_versions: 'Go live: Versions', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
 };
@@ -292,7 +293,13 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {tab === 'credits' && <CreditRequests supabase={supabase} />}
             {tab === 'api_apps' && <ApiApplications supabase={supabase} />}
             {tab === 'api_keys' && <ApiKeys supabase={supabase} />}
+            {tab === 'api_commands' && <ApiCommands supabase={supabase} />}
+            {tab === 'api_status' && <ApiLiveStatus supabase={supabase} />}
             {tab === 'api_settings' && <ApiSettings supabase={supabase} />}
+            {tab === 'msg_overview' && <MsgOverview supabase={supabase} />}
+            {tab === 'msg_activity' && <MsgActivity supabase={supabase} />}
+            {tab === 'msg_shops' && <MsgShops supabase={supabase} />}
+            {tab === 'msg_settings' && <MsgSettings supabase={supabase} />}
             {tab === 'wa_access' && <WhatsAppAccess supabase={supabase} />}
             {tab === 'assistant' && <Assistant />}
             {tab === 'packages' && <Merged id="packages" shop={<Packages supabase={supabase} />} booking={[{ id: 'plans', label: 'Booking plans & fees', node: <BookingAdmin supabase={supabase} view="plans" /> }]} />}

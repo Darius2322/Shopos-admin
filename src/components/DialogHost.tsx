@@ -17,7 +17,9 @@ export function DialogHost() {
       <div className="w-full max-w-sm rounded-2xl bg-paper-raised border border-slate-200 p-5 shadow-xl">
         <p className="text-base font-medium text-ink whitespace-pre-line">{cur.message}</p>
         {cur.kind === 'prompt' && (
-          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={300} className="input mt-3 w-full" />
+          <input autoFocus value={text} onChange={(e) => setText(e.target.value)} maxLength={300} className="input mt-3 w-full"
+            type={cur.secret ? 'password' : 'text'} autoComplete={cur.secret ? 'current-password' : 'off'}
+            onKeyDown={(e) => { if (e.key === 'Enter') close(() => cur.resolve(text)); }} />
         )}
         <div className="mt-4 flex justify-end gap-2">
           {cur.kind !== 'alert' && (

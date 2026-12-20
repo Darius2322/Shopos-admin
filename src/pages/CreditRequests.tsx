@@ -1,3 +1,4 @@
+import { rpcStep } from '../lib/stepUp';
 import { useCallback, useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Check, X } from 'lucide-react';
@@ -23,9 +24,9 @@ export default function CreditRequests({ supabase }: { supabase: SupabaseClient 
     if (approve) { if (!(await askConfirm(`Add KES ${r.amount_kes.toLocaleString()} message credit to ${r.business_name}? Check that the M-Pesa payment${r.mpesa_code ? ` (${r.mpesa_code})` : ''} has arrived.`))) return; }
     else { note = await askPrompt('Reason to show the shop (optional)'); if (note === null) return; }
     setBusy(r.id);
-    const { error } = await supabase.rpc('admin_credit_decide', { p_id: r.id, p_approve: approve, p_note: note });
+    const { error } = await rpcStep(supabase, 'admin_credit_decide', { p_id: r.id, p_approve: approve, p_note: note });
     setBusy(null);
-    if (error) { await showAlert(`Could not save: ${error.message}`); return; }
+    if (error) { if (error.message) await showAlert(`Could not save: ${error.message}`); return; }
     void load();
   }
 

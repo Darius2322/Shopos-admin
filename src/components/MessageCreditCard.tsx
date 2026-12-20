@@ -1,3 +1,4 @@
+import { rpcStep } from '../lib/stepUp';
 import { useCallback, useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Card } from './ui';
@@ -19,9 +20,9 @@ export function MessageCreditCard({ supabase, businessId }: { supabase: Supabase
     const n = Number(amt);
     if (!Number.isFinite(n) || n <= 0) { await showAlert('Enter an amount above zero.'); return; }
     setBusy(true);
-    const { error } = await supabase.rpc('admin_msg_topup', { p_business: businessId, p_amount: n, p_note: note.trim() || null });
+    const { error } = await rpcStep(supabase, 'admin_msg_topup', { p_business: businessId, p_amount: n, p_note: note.trim() || null });
     setBusy(false);
-    if (error) { await showAlert(`Could not add credit: ${error.message}`); return; }
+    if (error) { if (error.message) await showAlert(`Could not add credit: ${error.message}`); return; }
     setAmt(''); setNote(''); void load();
   }
 
