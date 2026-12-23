@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { MessageSquareText, KeyRound, Tag, Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2, Layers } from 'lucide-react';
 
-import { PanelLeftOpen, PanelLeftClose } from 'lucide-react';
+import { PanelLeftOpen, PanelLeftClose, Hammer } from 'lucide-react';
 import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges } from '../lib/badges';
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
@@ -27,7 +27,7 @@ export const TABS: [Tab, string, any][] = [
   ['api_apps', 'Applications', Users],
   ['api_keys', 'Keys & usage', KeyRound],
   ['api_commands', 'Commands', Terminal],
-  ['api_status', 'Live status', Activity],
+  ['api_status', 'Status switches', Activity],
   ['api_settings', 'Settings', Settings],
   ['wa_access', 'WhatsApp access', MessageSquareText],
   ['packages', 'Packages', Package],
@@ -81,15 +81,16 @@ interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
   { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
-  { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_commands', 'api_status', 'api_settings'] },
+  { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_commands', 'api_settings'] },
   { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages', { id: 'messaging', label: 'Messaging', icon: MessageSquareText, tabs: ['msg_overview', 'msg_activity', 'msg_shops', 'credits', 'wa_access', 'msg_settings'] }] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
   { id: 'site', label: 'Marketing website', icon: Globe, tabs: ['website', 'promote'] },
-  { id: 'status', label: 'Status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage'] },
+  { id: 'status', label: 'Live status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage', 'api_status', 'live', 'monitor'] },
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
-  { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'changelog', 'mobile_app', 'gl_history', 'gl_builds', 'gl_safety', 'gl_activity', 'gl_analytics'] },
-  { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_apps', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'apps', 'database', 'assistant', 'live', 'monitor', 'audit', 'settings', 'fonts'] },
+  { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_safety', 'gl_activity', 'gl_analytics'] },
+  { id: 'builds', label: 'Builds & apps', icon: Hammer, tabs: ['gl_builds', 'changelog', 'mobile_app', 'gl_apps', 'apps'] },
+  { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_links'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'audit', 'settings', 'fonts'] },
 ];
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));

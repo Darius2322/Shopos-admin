@@ -16,6 +16,8 @@ const FONTS: { name: string; css: string; note: string }[] = [
   { name: 'System font', css: 'system-ui', note: 'No download. Whatever the device uses, so it loads instantly.' },
 ];
 
+const IN_USE: Record<string, string> = { 'Inter': 'Body text', 'Space Grotesk': 'Headings and numbers' };
+
 export default function FontPreview() {
   const [text, setText] = useState('Sold 12 items today for KSh 48,250.00');
   const [size, setSize] = useState(22);
@@ -50,7 +52,7 @@ export default function FontPreview() {
         {FONTS.map((f) => (
           <li key={f.name} className={`card p-4 ${pick === f.name ? 'ring-2 ring-field-500' : ''}`}>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-semibold text-slate-400">{f.name}</span>
+              <span className="text-xs font-semibold text-slate-400 flex items-center gap-2">{f.name}{IN_USE[f.name] && <span className="px-2 py-0.5 rounded-full bg-field-600 text-paper text-[10px] font-semibold uppercase tracking-wide">In use · {IN_USE[f.name]}</span>}</span>
               <button onClick={() => setPick(pick === f.name ? null : f.name)} className={`text-xs px-2.5 py-1 rounded-full border ${pick === f.name ? 'bg-field-600 text-paper border-transparent' : 'border-slate-600 text-slate-300'}`}>{pick === f.name ? 'Marked' : 'Mark as favourite'}</button>
             </div>
             <p style={{ fontFamily: `"${f.css}", sans-serif`, fontSize: size, fontWeight: weight, lineHeight: 1.25 }} className="text-ink break-words">{text || 'Type something above'}</p>
