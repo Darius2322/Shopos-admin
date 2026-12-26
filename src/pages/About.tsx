@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Boxes, Code2, Cpu, Database, Globe, Layers, Rocket, ShieldCheck, Smartphone, Wrench, Zap } from 'lucide-react';
+import { Boxes, ChevronDown, Code2, Cpu, Database, ExternalLink, Folder, Globe, Layers, Rocket, ShieldCheck, Smartphone, Wrench, Zap } from 'lucide-react';
 import { Card } from '../components/ui';
+import { CODE_DETAIL } from '../lib/codeStats';
 
 /** What the project is made of. The numbers were counted from the code and the database when this release was cut. */
 const LANGS: { name: string; lines: number; color: string; note: string }[] = [
@@ -108,7 +109,11 @@ const SUBS = [
 ] as const;
 type Sub = (typeof SUBS)[number][0];
 
+// Lines counted from the code replace the typed-in estimates; SQL lives in the database migrations so it keeps its count.
+for (const l of LANGS) { const d = CODE_DETAIL[l.name]; if (d) { l.lines = d.lines; l.note = `${d.files} files`; } }
 const total = LANGS.reduce((n, l) => n + l.lines, 0);
+const ghUrl = (repo: string, path: string) => `https://github.com/Darius2322/${repo}/blob/main/${path}`;
+const repoName = (r: string) => (r === 'shopos-app' ? 'App' : 'Admin');
 const pct = (n: number) => (n / total) * 100;
 const fmt = (n: number) => n.toLocaleString('en-KE');
 
@@ -123,6 +128,8 @@ function Heading({ title, sub }: { title: string; sub: string }) {
 
 export default function About() {
   const [sub, setSub] = useState<Sub>('overview');
+  const [openLang, setOpenLang] = useState<string | null>(null);
+  const [fileQuery, setFileQuery] = useState('');
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="About ShopOS">
@@ -175,21 +182,59 @@ export default function About() {
             </div>
           </Card>
           <div className="grid sm:grid-cols-2 gap-3">
-            {LANGS.map((l) => (
-              <Card key={l.name}>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full shrink-0" style={{ background: l.color }} aria-hidden="true" />
-                  <span className="text-sm font-medium text-ink flex-1">{l.name}</span>
-                  <span className="text-sm font-semibold text-ink tabular-nums">{pct(l.lines).toFixed(1)}%</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-slate-500/15 mt-3 overflow-hidden">
-                  <div className="h-full rounded-full" style={{ width: `${Math.max(pct(l.lines), 1)}%`, background: l.color }} />
-                </div>
-                <div className="flex justify-between text-xs text-slate-400 mt-2">
-                  <span>{l.note}</span><span className="tabular-nums">{fmt(l.lines)} lines</span>
-                </div>
+            {LANGS.map((l) => {
+              const d = CODE_DETAIL[l.name]; const open = openLang === l.name;
+              return (
+              <Card key={l.name} className={open ? 'sm:col-span-2' : ''}>
+                <button type="button" onClick={() => { setOpenLang(open ? null : l.name); setFileQuery(''); }} aria-expanded={open} className="w-full text-left">
+                  <div className="flex items-center gap-2">
+                    <span className="w-3 h-3 rounded-full shrink-0" style={{ background: l.color }} aria-hidden="true" />
+                    <span className="text-sm font-medium text-ink flex-1">{l.name}</span>
+                    <span className="text-sm font-semibold text-ink tabular-nums">{pct(l.lines).toFixed(1)}%</span>
+                    <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  </div>
+                  <div className="h-1.5 rounded-full bg-slate-500/15 mt-3 overflow-hidden">
+                    <div className="h-full rounded-full" style={{ width: `${Math.max(pct(l.lines), 1)}%`, background: l.color }} />
+                  </div>
+                  <div className="flex justify-between text-xs text-slate-400 mt-2">
+                    <span>{l.note}</span><span className="tabular-nums">{fmt(l.lines)} lines · {open ? 'Hide details' : 'See where it is used'}</span>
+                  </div>
+                </button>
+                {open && !d && <p className="text-sm text-slate-400 mt-4 border-t border-slate-500/20 pt-3">This code lives inside the database as migrations (tables, rules, policies and functions), so there are no files to list here. Open the Supabase dashboard, SQL, Migrations, to read it.</p>}
+                {open && d && (
+                  <div className="mt-4 border-t border-slate-500/20 pt-3 space-y-4">
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-slate-400 mb-2 inline-flex items-center gap-1.5"><Folder className="w-3.5 h-3.5" />Where it is used</div>
+                      <ul className="space-y-1.5">
+                        {d.folders.map(([f, n]) => (
+                          <li key={f} className="flex items-center gap-3 text-sm">
+                            <span className="font-mono text-xs text-slate-300 truncate flex-1" title={f}>{f.replace('shopos-app/', 'app/').replace('Shopos-admin/', 'admin/')}</span>
+                            <span className="w-24 h-1.5 rounded-full bg-slate-500/15 overflow-hidden shrink-0"><span className="block h-full rounded-full" style={{ width: `${Math.max((n / d.folders[0][1]) * 100, 2)}%`, background: l.color }} /></span>
+                            <span className="tabular-nums text-xs text-slate-400 w-16 text-right">{fmt(n)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <div className="text-xs uppercase tracking-wide text-slate-400 flex-1">Biggest files ({d.top.length} of {d.files})</div>
+                        <input value={fileQuery} onChange={(e) => setFileQuery(e.target.value)} placeholder="Filter files" aria-label="Filter files" className="h-8 px-2.5 rounded-lg bg-slate-500/10 text-sm text-ink w-40 outline-none focus:ring-1 focus:ring-field-500" />
+                      </div>
+                      <ul className="divide-y divide-slate-500/15">
+                        {d.top.filter((f) => f.p.toLowerCase().includes(fileQuery.trim().toLowerCase())).map((f) => (
+                          <li key={f.r + f.p} className="flex items-center gap-3 py-2">
+                            <span className="min-w-0 flex-1"><span className="block font-mono text-xs text-ink truncate" title={f.p}>{f.p}</span><span className="block text-[11px] text-slate-400">{repoName(f.r)}</span></span>
+                            <span className="tabular-nums text-xs text-slate-400 shrink-0">{fmt(f.l)} lines</span>
+                            <a href={ghUrl(f.r, f.p)} target="_blank" rel="noopener noreferrer" className="shrink-0 inline-flex items-center gap-1 px-2.5 h-8 rounded-lg text-xs font-medium bg-field-600 text-paper hover:bg-field-700"><ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />View</a>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[11px] text-slate-500 mt-2">View opens the file on GitHub. You need to be signed in there to read the private repositories.</p>
+                    </div>
+                  </div>
+                )}
               </Card>
-            ))}
+            ); })}
           </div>
         </div>
       )}

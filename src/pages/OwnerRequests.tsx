@@ -9,6 +9,7 @@ import { supabaseUrl } from '../lib/supabase';
 import { askConfirm } from '../lib/dialog';
 import { InstantSignupCard } from '../components/InstantSignupCard';
 import { PortalSwitchCard } from '../components/PortalSwitchCard';
+import { AutoApproveCard } from '../components/AutoApproveCard';
 import { SignupActivity } from '../components/SignupActivity';
 
 const waNumber = (p: string) => { const d = p.replace(/\D/g, ''); return d.startsWith('0') ? '254' + d.slice(1) : d; };
@@ -121,6 +122,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
       <ErrorText>{error}</ErrorText>
       {!openReq && <>
       <InstantSignupCard supabase={supabase} />
+      <AutoApproveCard supabase={supabase} onChanged={() => void load()} />
       <PortalSwitchCard supabase={supabase} />
       <SignupActivity supabase={supabase} />
       <div className="flex items-center justify-between gap-3 flex-wrap">
