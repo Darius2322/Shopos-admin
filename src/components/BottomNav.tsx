@@ -1,9 +1,9 @@
-import type { ComponentType } from 'react';
+import type { LucideIcon } from 'lucide-react';
 
 export interface BottomTab {
   key: string;
   label: string;
-  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  icon: LucideIcon;
   color: string;
   badge?: number;
   dot?: boolean;
