@@ -6,7 +6,7 @@ import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'changelog' | 'mobile_app' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
+export type Tab = 'changelog' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -51,7 +51,6 @@ export const TABS: [Tab, string, any][] = [
   ['gl_release', 'Release', Rocket],
   ['gl_versions', 'Versions', Tag],
   ['changelog', 'Change log', ScrollText],
-  ['mobile_app', 'Mobile app', Smartphone],
   ['gl_history', 'History & roll back', History],
   ['gl_apps', 'Android & desktop apps', Smartphone],
   ['gl_safety', 'Data safety', ShieldCheck],
@@ -88,7 +87,7 @@ const GROUPS: Group[] = [
   { id: 'status', label: 'Live status', icon: Activity, tabs: ['statusup', 'statuslog', 'statuspage', 'api_status', 'live', 'monitor'] },
   { id: 'notify', label: 'Notifications', icon: Bell, tabs: ['inbox', 'inboxpast', 'notifications'] },
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_safety', 'gl_activity', 'gl_analytics'] },
-  { id: 'builds', label: 'Builds & apps', icon: Hammer, tabs: ['gl_builds', 'changelog', 'mobile_app', 'gl_apps', 'apps'] },
+  { id: 'builds', label: 'Builds & apps', icon: Hammer, tabs: ['gl_builds', 'changelog', 'gl_apps', 'apps'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_links'] },
   { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'audit', 'settings', 'fonts'] },
 ];
