@@ -220,3 +220,29 @@ img, video, canvas, svg, iframe, table { max-width: 100%; }
   .fixed.inset-x-0, .fixed.left-0.right-0 { left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
 }
 @media (max-width: 359px) { header { padding-left: .25rem; padding-right: .25rem; } }
+
+/* Phone bottom bar: a card with a round cut-out that glides, in step with the bubble, to the active tab. */
+.so-bnav { --ease: cubic-bezier(.32, .72, 0, 1); --dur: 480ms; filter: drop-shadow(0 -1px 10px rgb(0 0 0 / 0.25)) drop-shadow(0 4px 12px rgb(0 0 0 / 0.2)); }
+.so-bnav-card {
+  /* Layer 1: a round tile that slides to the active tab. Layer 2: solid. Excluding one from the other leaves a round bite. */
+  -webkit-mask-image: radial-gradient(circle 26px at 50% 4px, #000 25.5px, transparent 26px), linear-gradient(#000, #000);
+  mask-image: radial-gradient(circle 26px at 50% 4px, #000 25.5px, transparent 26px), linear-gradient(#000, #000);
+  -webkit-mask-size: var(--slot) 100%, 100% 100%;
+  mask-size: var(--slot) 100%, 100% 100%;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-repeat: no-repeat, no-repeat;
+  -webkit-mask-position: var(--pos) 0, 0 0;
+  mask-position: var(--pos) 0, 0 0;
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: -webkit-mask-position var(--dur) var(--ease), mask-position var(--dur) var(--ease);
+}
+.so-bnav-bubble { transition: left var(--dur) var(--ease), color 260ms ease, box-shadow 260ms ease, border-color 260ms ease; }
+.so-bnav-icon { transition: opacity 200ms ease, transform 300ms var(--ease); }
+.so-bnav-label { transition: color 240ms ease; }
+.so-bnav-pop { animation: so-bnav-pop 360ms var(--ease) both; }
+@keyframes so-bnav-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .so-bnav-card, .so-bnav-bubble, .so-bnav-icon, .so-bnav-label { transition: none; }
+  .so-bnav-pop { animation: none; }
+}

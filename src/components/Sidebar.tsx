@@ -93,6 +93,8 @@ const GROUPS: Group[] = [
   { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'audit', 'settings', 'fonts'] },
   { id: 'about', label: 'About', icon: Info, tabs: ['about'] },
 ];
+/** The id of the menu section a page belongs to, used by the phone bottom bar to light the right tab. */
+export const groupIdOf = (t: Tab): string | null => GROUPS.find((g) => flat(g).includes(t))?.id ?? null;
 const isGroup = (n: Tab | Group): n is Group => typeof n !== 'string';
 const flat = (g: Group): Tab[] => g.tabs.flatMap((n) => (isGroup(n) ? flat(n) : [n]));
 const label = (t: Tab) => TABS.find(([k]) => k === t)![1];

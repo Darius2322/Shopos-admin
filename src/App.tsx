@@ -7,7 +7,7 @@ import { captchaEnabled, getCaptchaToken } from './lib/captcha';
 import { CaptchaBox } from './components/CaptchaBox';
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Bot, Menu, RefreshCw } from 'lucide-react';
+import { Bot, Briefcase, LayoutDashboard, Menu, RefreshCw, Rocket, Wallet } from 'lucide-react';
 import { AppStatusPill } from './components/AppStatusPill';
 import { ConnectionPill } from './components/ConnectionPill';
 import { supabase } from './lib/supabase';
@@ -22,7 +22,7 @@ import BookingInsights from './pages/BookingInsights';
 import DatabasePage from './pages/Database';
 import SoftDelete from './pages/SoftDelete';
 import { useBadges, markTabSeen } from './lib/badges';
-import Sidebar, { Tab, pathFor } from './components/Sidebar';
+import Sidebar, { Tab, pathFor, groupIdOf } from './components/Sidebar';
 import { GlobalSearch } from './components/GlobalSearch';
 import { NotificationsMenu } from './components/NotificationsMenu';
 import { ThemeToggle, useTheme } from './components/ThemeToggle';
@@ -37,6 +37,7 @@ import AuditLogs from './pages/AuditLogs';
 import Support from './pages/Support';
 import PlatformSettingsPage from './pages/PlatformSettings';
 import About from './pages/About';
+import { BottomNav, type BottomTab } from './components/BottomNav';
 import FontPreview from './pages/FontPreview';
 import RoleDefaultsPage from './pages/RoleDefaults';
 import Reviews from './pages/Reviews';
@@ -256,7 +257,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto overscroll-contain p-5 md:p-8">
+        <main className="flex-1 overflow-y-auto overscroll-contain p-5 pb-28 md:p-8">
           <PageTitle tab={tab} wide={tab === 'monitor' || tab === 'analytics' || tab.startsWith('gl_') || tab === 'golive' || tab === 'notifications'} />
           <div key={refreshKey} className={`mx-auto ${tab === 'monitor' || tab === 'analytics' || tab.startsWith('gl_') || tab === 'golive' || tab === 'notifications' ? 'max-w-5xl' : 'max-w-3xl'}`}>
             {tab === 'dashboard' && <Merged id="dashboard" shop={<Dashboard supabase={supabase} onOpenBusiness={openBusiness} onGo={(t) => selectTab(t)} />} booking={[{ id: 'o', label: 'Overview', node: <BookingInsights supabase={supabase} view="overview" /> }, { id: 'a', label: 'Activity', node: <BookingAdmin supabase={supabase} view="activity" /> }]} />}
@@ -315,6 +316,17 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {tab === 'softdelete' && <SoftDelete supabase={supabase} />}
           </div>
         </main>
+        <BottomNav
+          tabs={[
+            { key: 'home', label: 'Home', icon: LayoutDashboard, color: '#3fae76' },
+            { key: 'shops', label: 'Shops', icon: Briefcase, color: '#38bdf8' },
+            { key: 'money', label: 'Money', icon: Wallet, color: '#f59e0b' },
+            { key: 'live', label: 'Go live', icon: Rocket, color: '#a78bfa' },
+            { key: 'more', label: 'More', icon: Menu, color: '#94a3b8', dot: Object.entries(badges).some(([k, v]) => k !== 'packages_expiring' && v > 0) },
+          ]}
+          activeKey={({ overview: 'home', customers: 'shops', money: 'money', release: 'live', builds: 'live', envs: 'live' } as Record<string, string>)[groupIdOf(tab) ?? ''] ?? 'more'}
+          onPick={(k) => { const go: Record<string, Tab> = { home: 'dashboard', shops: 'businesses', money: 'mpesa', live: 'golive' }; if (go[k]) selectTab(go[k]); else setMobileNavOpen(true); }}
+        />
       </div>
     </div>
   );
