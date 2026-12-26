@@ -80,6 +80,8 @@ export interface OwnerRequest {
   created_at: string;
   requested_package_id?: string | null;
   requested_business_type?: string | null;
+  review_note?: string | null;
+  auto_approved?: boolean | null;
 }
 
 export interface SupportTicket {

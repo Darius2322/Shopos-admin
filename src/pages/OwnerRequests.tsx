@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Check, X, HelpCircle, Trash2, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Check, X, HelpCircle, Trash2, ChevronRight, ArrowLeft, Phone, Mail, MessageCircle, Zap } from 'lucide-react';
 import { Card, EmptyState, ErrorText, Skeleton, StatusBadge } from '../components/ui';
 import { PackagePicker, PickerValue, applyPick, pickMonths } from '../components/PackagePicker';
 import { OtpDeliveryActions } from '../components/OtpDeliveryActions';
@@ -10,6 +10,9 @@ import { askConfirm } from '../lib/dialog';
 import { InstantSignupCard } from '../components/InstantSignupCard';
 import { PortalSwitchCard } from '../components/PortalSwitchCard';
 import { SignupActivity } from '../components/SignupActivity';
+
+const waNumber = (p: string) => { const d = p.replace(/\D/g, ''); return d.startsWith('0') ? '254' + d.slice(1) : d; };
+const contactBtn = 'inline-flex items-center justify-center gap-1.5 px-3 min-h-[38px] rounded-card text-sm font-medium border border-slate-600 text-slate-200 hover:bg-slate-800';
 
 export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }) {
   const [requests, setRequests] = useState<OwnerRequest[]>([]);
@@ -23,6 +26,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
   const [durationByRequest, setDurationByRequest] = useState<Record<string, PickerValue>>({});
   const [skipEmailByRequest, setSkipEmailByRequest] = useState<Record<string, boolean>>({});
   const [linkCopied, setLinkCopied] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
   const [pkgNames, setPkgNames] = useState<Record<string, string>>({});
   useEffect(() => { void supabase.from('packages').select('id, name').then(({ data }) => setPkgNames(Object.fromEntries((data ?? []).map((p: { id: string; name: string }) => [p.id, p.name])))); }, [supabase]);
 
@@ -75,6 +79,25 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
     } finally { setBusy(null); }
   }
 
+  async function approveWaiting() {
+    const waiting = requests.filter((x) => x.status === 'pending');
+    if (!waiting.length) return;
+    if (!await askConfirm(`Approve the ${waiting.length} waiting request${waiting.length === 1 ? '' : 's'} now? Each owner is emailed an activation code.`)) return;
+    setSweeping(true); setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      let ok = 0;
+      for (const w of waiting) {
+        const res = await fetch(`${supabaseUrl}/functions/v1/auto-approve-owner`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ requestId: w.id, force: true }) });
+        const out = await res.json().catch(() => ({}));
+        if (out?.auto) ok += 1;
+      }
+      if (ok < waiting.length) setError(`${ok} of ${waiting.length} approved. The rest need a manual look (open them to see why).`);
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not approve the waiting requests'); }
+    finally { setSweeping(false); }
+  }
+
   async function submitDecision() {
     if (!reasonPromptFor) return;
     setBusy(reasonPromptFor.id); setError(null);
@@ -100,19 +123,31 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
       <InstantSignupCard supabase={supabase} />
       <PortalSwitchCard supabase={supabase} />
       <SignupActivity supabase={supabase} />
-      <h2 className="font-display font-semibold text-lg mb-1">Owner sign-up requests</h2>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <h2 className="font-display font-semibold text-lg">Owner sign-up requests</h2>
+        {requests.some((x) => x.status === 'pending') && (
+          <button onClick={approveWaiting} disabled={sweeping} className="btn-primary text-sm inline-flex items-center gap-1.5 min-h-[38px]"><Zap className="w-4 h-4" />{sweeping ? 'Approving…' : `Approve ${requests.filter((x) => x.status === 'pending').length} waiting`}</button>
+        )}
+      </div>
       {requests.length === 0 && <EmptyState message="No requests." />}
       <div className="space-y-2">
         {requests.map((r) => (
-          <button key={r.id} onClick={() => setOpenId(r.id)} className="w-full text-left card p-3.5 hover:border-field-500 transition-colors flex items-center gap-3">
+          <div key={r.id} role="button" tabIndex={0} onClick={() => setOpenId(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(r.id); }} className="w-full text-left card p-3.5 hover:border-field-500 transition-colors flex items-center gap-3 cursor-pointer">
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 flex-wrap"><span className="text-sm font-medium truncate">{r.business_name}</span>{r.message?.startsWith('Self-serve') && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Automatic</span>}</span>
               <span className="block text-xs text-slate-400 mt-0.5 truncate">{r.full_name} · {r.email}</span>
+              {r.phone && <span className="block text-xs text-slate-400 mt-0.5">{r.phone}</span>}
+              {r.review_note && r.status === 'pending' && <span className="block text-xs text-amber-600 mt-0.5">Needs a look: {r.review_note}</span>}
               <span className="block text-xs text-slate-500 mt-0.5">{new Date(r.created_at).toLocaleString()}</span>
+              <span className="flex flex-wrap gap-1.5 mt-2" onClick={(e) => e.stopPropagation()}>
+                {r.phone && <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`tel:${r.phone}`}><Phone className="w-3.5 h-3.5" />Call</a>}
+                {r.phone && <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`https://wa.me/${waNumber(r.phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="w-3.5 h-3.5" />WhatsApp</a>}
+                <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`mailto:${r.email}`}><Mail className="w-3.5 h-3.5" />Email</a>
+              </span>
             </span>
             <StatusBadge status={r.status} />
             <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
-          </button>
+          </div>
         ))}
       </div>
       </>}
@@ -129,6 +164,12 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
             {row('Name', r.full_name)}
             {row('Email', <a className="text-field-500 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>)}
             {row('Phone', r.phone ? <a className="text-field-500 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a> : 'Not given')}
+            <div className="flex flex-wrap gap-2 pt-3">
+              {r.phone && <a className={contactBtn} href={`tel:${r.phone}`}><Phone className="w-4 h-4" />Call</a>}
+              {r.phone && <a className={contactBtn} href={`https://wa.me/${waNumber(r.phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="w-4 h-4" />WhatsApp</a>}
+              {r.phone && <a className={contactBtn} href={`sms:${r.phone}`}>SMS</a>}
+              <a className={contactBtn} href={`mailto:${r.email}`}><Mail className="w-4 h-4" />Email</a>
+            </div>
           </div>
           <div className="card p-4">
             <h3 className="text-xs uppercase tracking-wide text-slate-400 mb-1">Request</h3>
@@ -137,7 +178,8 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
             {row('Package', r.requested_package_id ? (pkgNames[r.requested_package_id] ?? 'Chosen on the website') : 'Not chosen')}
             {row('Reference', r.reference_code ?? '—')}
             {row('Sent', new Date(r.created_at).toLocaleString())}
-            {row('How', auto ? 'Automatic (email code verified)' : 'Needs your decision')}
+            {row('How', auto || r.auto_approved ? 'Approved automatically' : r.status === 'pending' ? 'Needs your decision' : 'Decided by you')}
+            {r.review_note && r.status === 'pending' && row('Why it waited', <span className="text-amber-600">{r.review_note}</span>)}
             {r.message && row('Message', <span className="whitespace-pre-line italic text-slate-300">{r.message}</span>)}
           </div>
           {(r.decided_at || r.decision_reason) && (

@@ -244,7 +244,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
                     {(k === 'failed' || k === 'blocked') && shownRow.description && <p className="text-xs text-rose-300 mt-1.5">{shownRow.description}</p>}
                     {(k === 'failed' || k === 'blocked') && shownRow.sha && (
                       <button type="button" disabled={starting !== null} onClick={(e) => { e.stopPropagation(); void rebuild(branchOf(shownRow), shownRow.sha); }}
-                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-card bg-rose-500/20 text-rose-100 hover:bg-rose-500/30 text-sm font-medium disabled:opacity-60">
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-card bg-rose-600 text-white hover:bg-rose-700 text-sm font-semibold shadow-sm disabled:opacity-60">
                         {starting === shownRow.sha ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}Retry build
                       </button>
                     )}
@@ -312,7 +312,7 @@ function Detail({ item, app, supabase, now, curProdId, curStageId, onBack, onRet
               <Field label="Commit"><span className="font-mono">{r.short || '—'}</span></Field>
             </div>
             <div className="flex flex-wrap gap-2">
-              {(k === 'failed' || k === 'blocked') && r.sha && <button type="button" disabled={starting !== null} onClick={() => onRetry(r)} className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card bg-rose-500/25 text-rose-100 hover:bg-rose-500/35 text-sm font-medium disabled:opacity-60">{starting === r.sha ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}Retry build</button>}
+              {(k === 'failed' || k === 'blocked') && r.sha && <button type="button" disabled={starting !== null} onClick={() => onRetry(r)} className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card bg-rose-600 text-white hover:bg-rose-700 text-sm font-semibold shadow-sm disabled:opacity-60">{starting === r.sha ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}Retry build</button>}
               {r.can_log ? <button type="button" onClick={() => loadLog(r)} className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card bg-slate-700 hover:bg-slate-600 text-sm font-medium"><FileText className="w-4 h-4" />Build log</button> : null}
               {r.log_url && <a href={r.log_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card border border-slate-600 hover:bg-slate-800 text-sm"><ExternalLink className="w-4 h-4" />{r.can_log ? 'Open in Vercel' : 'Build log'}</a>}
               {k === 'ready' && r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card border border-slate-600 hover:bg-slate-800 text-sm"><ExternalLink className="w-4 h-4" />Open site</a>}
