@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { ExternalLink, CheckCircle2, XCircle, Loader2, Clock, Ban, History, ArrowLeft, ChevronRight, Copy, Check, FileText } from 'lucide-react';
+import { ExternalLink, CheckCircle2, XCircle, Loader2, Clock, Ban, History, ArrowLeft, ChevronRight, Copy, Check, FileText, Hammer, RotateCcw } from 'lucide-react';
 import { Card } from '../components/ui';
 
 type Id = number | string;
@@ -132,12 +132,27 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
     return () => window.clearInterval(t);
   }, [active, recent, load]);
   useEffect(() => { if (!flash) return; const t = window.setTimeout(() => setFlash(null), 4500); return () => window.clearTimeout(t); }, [flash]);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  /** Starts a new build: the newest commit of a branch (Build now), or one specific commit (Retry). */
+  const rebuild = useCallback(async (branch: 'staging' | 'main', sha?: string) => {
+    const what = branch === 'main' ? 'production' : 'staging';
+    if (branch === 'main' && !window.confirm(sha ? 'Retry this build for production? The live site is replaced when it succeeds.' : 'Build production from the latest commit? The live site is replaced when it succeeds.')) return;
+    setStarting(sha ?? branch); setMenu(false);
+    const { data, error } = await supabase.functions.invoke('deploy-rebuild', { body: { app, branch, ...(sha ? { sha } : {}) } });
+    setStarting(null);
+    const d = data as { ok?: boolean; error?: string; why?: string; sha?: string } | null;
+    if (error || !d) { setFlash('Could not reach the build service.'); return; }
+    if (d.ok) { setFlash(`Build started for ${what}${d.sha ? ` (${d.sha})` : ''}`); window.setTimeout(() => void load(), 1500); return; }
+    setFlash(d.error === 'no_token' ? 'The Vercel access key is not set on the server.' : d.error === 'no_commit_found' ? 'No commit found on that branch yet.' : `The build could not start${d.why ? `: ${d.why}` : '.'}`);
+  }, [supabase, app, load]);
+  const branchOf = (r: Row): 'staging' | 'main' => (r.ref === 'main' || isProd(r) ? 'main' : 'staging');
 
   const curProd = rows?.find((r) => r.id === curProdId); const curStage = rows?.find((r) => r.id === curStageId);
   const sameLive = !!curProd && !!curStage && (norm(curProd.message) === norm(curStage.message) || (!!curProd.sha && curProd.sha === curStage.sha));
 
   const openItem = openKey ? items.find((i) => i.key === openKey) : undefined;
-  if (openItem) return <Detail item={openItem} app={app} supabase={supabase} now={now} curProdId={curProdId} curStageId={curStageId} onBack={() => setOpenKey(null)} />;
+  if (openItem) return <Detail item={openItem} app={app} supabase={supabase} now={now} curProdId={curProdId} curStageId={curStageId} onBack={() => setOpenKey(null)} onRetry={(r) => void rebuild(branchOf(r), r.sha || undefined)} starting={starting} />;
 
   return (
     <div className="space-y-4">
@@ -149,6 +164,21 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
               {l}{b && <span className="relative flex w-2 h-2" title="Building now"><span className="lb-a absolute inset-0 rounded-full bg-amber-400" style={{ animation: 'lb-ping 1.4s ease-out infinite' }} /><span className="relative w-2 h-2 rounded-full bg-amber-400" /></span>}
             </button>
           ))}
+        </div>
+        <div className="relative">
+          <button type="button" onClick={() => (app === 'app' ? setMenu((v) => !v) : void rebuild('main'))} disabled={starting !== null} aria-haspopup={app === 'app' ? 'menu' : undefined} aria-expanded={app === 'app' ? menu : undefined}
+            className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-card bg-field-600 text-paper text-sm font-medium hover:bg-field-500 disabled:opacity-60">
+            {starting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Hammer className="w-4 h-4" />}Build now
+          </button>
+          {menu && app === 'app' && (
+            <>
+              <button type="button" aria-label="Close" className="fixed inset-0 z-30 cursor-default" onClick={() => setMenu(false)} />
+              <div role="menu" className="absolute left-0 mt-1.5 z-40 w-60 rounded-card border border-slate-600 bg-paper shadow-xl p-1.5">
+                <button role="menuitem" type="button" onClick={() => void rebuild('staging')} className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-800"><div className="font-medium">Staging</div><div className="text-xs text-slate-400">Build the newest staging commit</div></button>
+                <button role="menuitem" type="button" onClick={() => void rebuild('main')} className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-slate-800"><div className="font-medium">Production</div><div className="text-xs text-slate-400">Build the newest live commit</div></button>
+              </div>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-400" aria-live="polite">
           <span className="relative flex w-2.5 h-2.5"><span className={`lb-a absolute inset-0 rounded-full bg-emerald-400 ${err ? 'hidden' : ''}`} style={{ animation: 'lb-ping 1.6s ease-out infinite' }} /><span className={`relative w-2.5 h-2.5 rounded-full ${err ? 'bg-rose-400' : 'bg-emerald-400'}`} /></span>
@@ -199,7 +229,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
           const took = k === 'building' || k === 'queued' ? now - new Date(shownRow.created_at).getTime() : shownRow.duration_ms ?? new Date(shownRow.updated_at).getTime() - new Date(shownRow.created_at).getTime();
           const tag = it.prod && it.stage ? { t: 'Staging and production', c: 'bg-emerald-500/15 text-emerald-300' } : it.prod ? { t: 'Production', c: 'bg-violet-500/20 text-violet-200' } : { t: 'Staging', c: 'bg-sky-500/20 text-sky-200' };
           return (
-            <button key={it.key} type="button" onClick={() => setOpenKey(it.key)} className="block w-full text-left rounded-card focus:outline-none focus-visible:ring-2 focus-visible:ring-field-500">
+            <div key={it.key} role="button" tabIndex={0} onClick={() => setOpenKey(it.key)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setOpenKey(it.key); } }} className="block w-full text-left rounded-card cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-field-500">
               <Card className={`p-4 overflow-hidden relative transition-colors hover:bg-slate-800/60 ${role === 'prod' ? 'ring-2 ring-emerald-400/70' : role === 'stage' ? 'ring-2 ring-sky-400/60' : k === 'building' ? 'ring-2 ring-amber-400/70' : k === 'failed' || k === 'blocked' ? 'ring-1 ring-rose-400/50' : ''}`}>
                 <div className="flex items-start gap-3">
                   <span className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${role === 'prod' ? 'bg-emerald-400 text-emerald-950' : role === 'stage' ? 'bg-sky-400 text-sky-950' : META[k].tone}`}><StatusIcon k={k} /></span>
@@ -212,12 +242,18 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
                     <div className="text-sm font-medium mt-1.5 truncate">{r.message || 'No message'}</div>
                     <div className="text-xs text-slate-500 mt-0.5 truncate"><span className="font-mono">{r.short || '—'}</span>{shownRow.author ? ` · ${shownRow.author}` : ''} · {ago(r.created_at, now)}</div>
                     {(k === 'failed' || k === 'blocked') && shownRow.description && <p className="text-xs text-rose-300 mt-1.5">{shownRow.description}</p>}
+                    {(k === 'failed' || k === 'blocked') && shownRow.sha && (
+                      <button type="button" disabled={starting !== null} onClick={(e) => { e.stopPropagation(); void rebuild(branchOf(shownRow), shownRow.sha); }}
+                        className="mt-2.5 inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-card bg-rose-500/20 text-rose-100 hover:bg-rose-500/30 text-sm font-medium disabled:opacity-60">
+                        {starting === shownRow.sha ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}Retry build
+                      </button>
+                    )}
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-500 mt-2 shrink-0" aria-hidden />
                 </div>
                 {(k === 'building' || k === 'queued') && <div className="absolute left-0 right-0 bottom-0 h-1 bg-slate-700/60 overflow-hidden"><span className="lb-a block h-full w-2/5 bg-amber-400" style={{ animation: 'lb-slide 1.4s ease-in-out infinite' }} /></div>}
               </Card>
-            </button>
+            </div>
           );
         })}
       </div>
@@ -230,7 +266,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <div className="min-w-0"><div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div><div className="text-sm mt-0.5 break-words">{children}</div></div>;
 }
 
-function Detail({ item, app, supabase, now, curProdId, curStageId, onBack }: { item: Item; app: 'app' | 'admin'; supabase: SupabaseClient; now: number; curProdId?: Id; curStageId?: Id; onBack: () => void }) {
+function Detail({ item, app, supabase, now, curProdId, curStageId, onBack, onRetry, starting }: { item: Item; app: 'app' | 'admin'; supabase: SupabaseClient; now: number; curProdId?: Id; curStageId?: Id; onBack: () => void; onRetry: (r: Row) => void; starting: string | null }) {
   const r0 = first(item);
   const [copied, setCopied] = useState(false);
   const [log, setLog] = useState<{ id: Id; lines: string[] | null; loading: boolean } | null>(null);
@@ -276,6 +312,7 @@ function Detail({ item, app, supabase, now, curProdId, curStageId, onBack }: { i
               <Field label="Commit"><span className="font-mono">{r.short || '—'}</span></Field>
             </div>
             <div className="flex flex-wrap gap-2">
+              {(k === 'failed' || k === 'blocked') && r.sha && <button type="button" disabled={starting !== null} onClick={() => onRetry(r)} className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card bg-rose-500/25 text-rose-100 hover:bg-rose-500/35 text-sm font-medium disabled:opacity-60">{starting === r.sha ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}Retry build</button>}
               {r.can_log ? <button type="button" onClick={() => loadLog(r)} className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card bg-slate-700 hover:bg-slate-600 text-sm font-medium"><FileText className="w-4 h-4" />Build log</button> : null}
               {r.log_url && <a href={r.log_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card border border-slate-600 hover:bg-slate-800 text-sm"><ExternalLink className="w-4 h-4" />{r.can_log ? 'Open in Vercel' : 'Build log'}</a>}
               {k === 'ready' && r.url && <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-card border border-slate-600 hover:bg-slate-800 text-sm"><ExternalLink className="w-4 h-4" />Open site</a>}
