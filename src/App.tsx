@@ -36,6 +36,7 @@ import FeatureRequests from './pages/FeatureRequests';
 import AuditLogs from './pages/AuditLogs';
 import Support from './pages/Support';
 import PlatformSettingsPage from './pages/PlatformSettings';
+import About from './pages/About';
 import FontPreview from './pages/FontPreview';
 import RoleDefaultsPage from './pages/RoleDefaults';
 import Reviews from './pages/Reviews';
@@ -175,6 +176,7 @@ const GL_SUB: Record<string, GoSub> = { gl_env: 'environments', golive: 'overvie
 const GL_TAB = Object.fromEntries(Object.entries(GL_SUB).map(([t, s]) => [s, t])) as Record<GoSub, Tab>;
 
 const TAB_LABELS: Record<Tab, string> = {
+  about: 'About',
   changelog: 'Go live: Change log',
   credits: 'Messaging: Credit requests', msg_overview: 'Messaging: Overview', msg_activity: 'Messaging: Activity', msg_shops: 'Messaging: Shops & limits', msg_settings: 'Messaging: Settings', api_commands: 'API: Commands', api_status: 'API: Live status', api_apps: 'API: Applications', api_keys: 'API: Keys & usage', api_settings: 'API: Settings', wa_access: 'WhatsApp access', fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_versions: 'Go live: Versions', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
@@ -283,6 +285,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {tab === 'support' && <Support supabase={supabase} />}
             {tab === 'settings' && <PlatformSettingsPage supabase={supabase} />}
             {tab === 'fonts' && <FontPreview />}
+            {tab === 'about' && <About />}
             {tab === 'permissions' && <RoleDefaultsPage supabase={supabase} />}
             {(tab === 'apps' || tab === 'releases' || tab === 'installers') && <AppsAndUpdates key={tab} supabase={supabase} start={tab === 'installers' ? 'installers' : 'updates'} badges={badges} />}
             {tab === 'analytics' && <Merged id="analytics" shop={<Analytics supabase={supabase} />} booking={[{ id: 'an', label: 'Analytics', node: <BookingAdmin supabase={supabase} view="analytics" /> }, { id: 'rep', label: 'Reports', node: <BookingInsights supabase={supabase} view="reports" /> }, { id: 'rev', label: 'Revenue', node: <BookingAdmin supabase={supabase} view="revenue" /> }]} />}
