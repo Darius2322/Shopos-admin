@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { ArrowLeft, KeyRound, Pause, Play, RefreshCw, ShieldOff, Star, XCircle, Lock, Trash2, Undo2, ExternalLink, Copy, Check } from 'lucide-react';
+import { ArrowLeft, KeyRound, Pause, Play, RefreshCw, ShieldOff, Star, XCircle, Lock, Trash2, Undo2, ExternalLink, Copy, Check, Mail } from 'lucide-react';
 import { Card, EmptyState, ErrorText, Skeleton, StatusBadge } from '../components/ui';
 import { OtpDeliveryActions } from '../components/OtpDeliveryActions';
 import { formatExpiry } from '../components/DurationSelect';
@@ -17,6 +17,7 @@ import { MessageCreditCard } from '../components/MessageCreditCard';
 import { ChangeBusinessPhone } from '../components/ChangeBusinessPhone';
 import { ContactHistory } from '../components/ContactHistory';
 import { ContactTiles } from '../components/ContactTiles';
+import { SendBusinessEmail } from '../components/SendBusinessEmail';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -40,6 +41,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>('profile');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [emailing, setEmailing] = useState(false);
   const [changeEmail, setChangeEmail] = useState(false);
   const [changePhone, setChangePhone] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
@@ -234,6 +236,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
         </Card>
       )}
 
+      {emailing && <SendBusinessEmail supabase={supabase} businessId={businessId} name={business.name} email={business.email ?? null} onClose={() => setEmailing(false)} />}
       {changeEmail && <ChangeUserEmail supabase={supabase} businessId={businessId} name={business.name} onClose={() => setChangeEmail(false)} onDone={() => { setHistoryKey((k) => k + 1); void load(); }} />}
       {changePhone && <ChangeBusinessPhone supabase={supabase} businessId={businessId} name={business.name} current={business.phone ?? null} onClose={() => setChangePhone(false)} onDone={(ph) => { setBusiness((b) => (b ? { ...b, phone: ph } : b)); setHistoryKey((k) => k + 1); void load(); }} />}
       <div role="tablist" aria-label="Business sections" className="flex gap-1 overflow-x-auto border-b border-slate-800 -mx-1 px-1 sticky top-0 z-10 bg-ink/95 backdrop-blur">
@@ -265,10 +268,13 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
             <h2 className="font-display font-semibold text-lg">{business.name}</h2>
             <p className="text-xs text-slate-500 mt-0.5">Registered {new Date(business.created_at).toLocaleDateString()}</p>
           </div>
-          <StatusBadge status={business.status} />
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={() => setEmailing(true)} className="btn-secondary text-xs !min-h-[34px] inline-flex items-center gap-1.5"><Mail className="w-3.5 h-3.5" />Send email</button>
+            <StatusBadge status={business.status} />
+          </div>
         </div>
-        {(business as { slug?: string | null }).slug && (() => {
-          const link = `https://www.shopos.co.ke/book/${(business as { slug: string }).slug}`;
+        {(business as unknown as { slug?: string | null }).slug && (() => {
+          const link = `https://www.shopos.co.ke/book/${(business as unknown as { slug: string }).slug}`;
           return (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 p-2.5">
               <span className="text-xs text-slate-400">Business link</span>

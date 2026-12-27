@@ -33,6 +33,12 @@ const dur = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); retu
 const ago = (iso: string, now: number) => { const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
 const stamp = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'medium' }) : '—';
 const norm = (m: string) => m.replace(/^release:\s*/i, '').trim().toLowerCase();
+/** How the newest build of an app ended: busy, failed or passed. Shown as a coloured dot on its tab. */
+function latestKind(rows: Row[]): Kind | null {
+  if (rows.some((r) => ['queued', 'building'].includes(kindOf(r)))) return 'building';
+  const newest = [...rows].filter((r) => kindOf(r) !== 'old').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+  return newest ? kindOf(newest) : null;
+}
 const rank: Record<Kind, number> = { building: 5, queued: 4, failed: 3, blocked: 3, ready: 2, old: 1 };
 
 /** One change, as it went through staging and production. */
@@ -77,7 +83,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   const [flash, setFlash] = useState<string | null>(null);
   const [show, setShow] = useState<'all' | 'failed'>('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [otherBuilding, setOtherBuilding] = useState(false);
+  const [otherState, setOtherState] = useState<Kind | null>(null);
   const prev = useRef<Map<string, Kind>>(new Map());
 
   const load = useCallback(async () => {
@@ -107,7 +113,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
       if (document.hidden) return;
       const { data } = await supabase.functions.invoke('deploy-status', { body: { app: other } });
       const d = data as { rows?: Row[] } | null;
-      if (!stop && d?.rows) setOtherBuilding(d.rows.some((r) => ['queued', 'building'].includes(kindOf(r))));
+      if (!stop && d?.rows) setOtherState(latestKind(d.rows));
     };
     void check();
     const t = window.setInterval(check, 15000);
@@ -159,11 +165,20 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
       <style>{`@keyframes lb-slide{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}@keyframes lb-ping{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.4);opacity:0}}@keyframes lb-pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion: reduce){.lb-a{animation:none!important}}`}</style>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex gap-1 p-1 rounded-card bg-slate-800/70">
-          {([['app', 'Website & owner app', app !== 'app' ? otherBuilding : active], ['admin', 'Admin portal', app !== 'admin' ? otherBuilding : active]] as const).map(([k, l, b]) => (
-            <button key={k} onClick={() => setApp(k)} className={`px-3 min-h-[36px] rounded-card text-sm font-medium inline-flex items-center gap-2 ${app === k ? 'bg-slate-700 text-ink' : 'text-slate-400 hover:text-ink'}`}>
-              {l}{b && <span className="relative flex w-2 h-2" title="Building now"><span className="lb-a absolute inset-0 rounded-full bg-amber-400" style={{ animation: 'lb-ping 1.4s ease-out infinite' }} /><span className="relative w-2 h-2 rounded-full bg-amber-400" /></span>}
-            </button>
-          ))}
+          {([['app', 'Website & owner app'], ['admin', 'Admin portal']] as const).map(([k, l]) => {
+            const st: Kind | null = app === k ? (rows ? latestKind(rows) : null) : otherState;
+            return (
+              <button key={k} onClick={() => setApp(k)} className={`px-3 min-h-[36px] rounded-card text-sm font-medium inline-flex items-center gap-2 ${app === k ? 'bg-slate-700 text-ink' : 'text-slate-400 hover:text-ink'}`}>
+                {l}
+                {st && (
+                  <span className="relative flex w-2.5 h-2.5" title={st === 'building' ? 'Building now' : st === 'ready' ? 'Last build passed' : st === 'queued' ? 'Queued' : 'Last build failed'}>
+                    {st === 'building' && <span className="lb-a absolute inset-0 rounded-full bg-amber-400" style={{ animation: 'lb-ping 1.4s ease-out infinite' }} />}
+                    <span className={`relative w-2.5 h-2.5 rounded-full ${st === 'building' || st === 'queued' ? 'bg-amber-400' : st === 'ready' ? 'bg-emerald-400' : 'bg-rose-500'}`} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
         <div className="relative">
           <button type="button" onClick={() => (app === 'app' ? setMenu((v) => !v) : void rebuild('main'))} disabled={starting !== null} aria-haspopup={app === 'app' ? 'menu' : undefined} aria-expanded={app === 'app' ? menu : undefined}
@@ -239,7 +254,10 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
                       <span className={`text-xs px-2 py-0.5 rounded-full ${tag.c}`}>{tag.t}</span>
                       <span className="text-xs text-slate-500 tabular-nums ml-auto">{k === 'old' ? '' : dur(took)}</span>
                     </div>
-                    <div className="text-sm font-medium mt-1.5 truncate">{r.message || 'No message'}</div>
+                    <div className="text-sm font-medium mt-1.5 flex items-center gap-2 min-w-0">
+                      <span aria-label={k === 'failed' || k === 'blocked' ? 'Failed' : k === 'ready' ? 'Passed' : META[k].label} title={k === 'failed' || k === 'blocked' ? 'Failed' : k === 'ready' ? 'Passed' : META[k].label} className={`w-2.5 h-2.5 rounded-full shrink-0 ${k === 'failed' || k === 'blocked' ? 'bg-rose-500' : k === 'ready' ? 'bg-emerald-400' : k === 'building' || k === 'queued' ? 'bg-amber-400' : 'bg-slate-500'}`} />
+                      <span className="truncate">{r.message || 'No message'}</span>
+                    </div>
                     <div className="text-xs text-slate-500 mt-0.5 truncate"><span className="font-mono">{r.short || '—'}</span>{shownRow.author ? ` · ${shownRow.author}` : ''} · {ago(r.created_at, now)}</div>
                     {(k === 'failed' || k === 'blocked') && shownRow.description && <p className="text-xs text-rose-300 mt-1.5">{shownRow.description}</p>}
                     {(k === 'failed' || k === 'blocked') && shownRow.sha && (
