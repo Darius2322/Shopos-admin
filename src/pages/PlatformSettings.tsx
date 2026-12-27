@@ -6,6 +6,7 @@ import { Save, KeyRound } from 'lucide-react';
 import { Card, ErrorText, Skeleton } from '../components/ui';
 import { LegalEditor } from '../components/LegalEditor';
 import { askConfirm } from '../lib/dialog';
+import { PartNoticesCard } from '../components/PartNoticesCard';
 
 interface PlatformSettings {
   id: string;
@@ -258,7 +259,7 @@ function ScheduleTab({ supabase, PartList }: { supabase: SupabaseClient; PartLis
 const PARTS: [string, string][] = [
   ['sales', 'Selling (POS and sales)'], ['payments', 'M-Pesa and payments'], ['reports', 'Reports and analytics'], ['stock', 'Stock and products'],
   ['packages', 'Packages and plans'], ['customers', 'Customers and debts'], ['documents', 'Quotations and invoices'], ['suppliers', 'Suppliers and expenses'],
-  ['staff', 'Staff and users'], ['partners', 'Reseller / partner programme'], ['support', 'Support and help'], ['loyalty', 'Loyalty and rewards'], ['kra', 'KRA and tax (PIN)'], ['whatsapp', 'WhatsApp inbox'], ['messages', 'Messages and credit'], ['demo', 'Demo (practice shop)'],
+  ['staff', 'Staff and users'], ['partners', 'Reseller / partner programme'], ['support', 'Support and help'], ['loyalty', 'Loyalty and rewards'], ['kra', 'KRA and tax (PIN)'], ['whatsapp', 'WhatsApp inbox'], ['messages', 'Messages and credit'], ['calendar', 'Event calendar'], ['demo', 'Demo (practice shop)'],
 ];
 const partLabel = (k: string) => PARTS.find(([p]) => p === k)?.[1] ?? k;
 const when = (s: string | null) => (s ? new Date(s).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -415,6 +416,7 @@ function MaintenanceCard({ supabase }: { supabase: SupabaseClient }) {
           </div>
         </Card>
       )}
+      {tab === 'app' && <div className="mt-4"><PartNoticesCard supabase={supabase} parts={PARTS} /></div>}
 
       {tab === 'schedule' && <ScheduleTab supabase={supabase} PartList={PartList} />}
 
