@@ -246,3 +246,16 @@ img, video, canvas, svg, iframe, table { max-width: 100%; }
   .so-bnav-card, .so-bnav-bubble, .so-bnav-icon, .so-bnav-label { transition: none; }
   .so-bnav-pop { animation: none; }
 }
+
+/* ── Hover that can be seen in both themes ─────────────────────────────────────────────────────────
+   Rows and icon buttons used hover:bg-slate-800 (nearly the same colour as the card in dark mode) and the
+   light theme had no matching rule. These give every hover a clear surface, plus a hairline in dark mode.
+   Not wrapped in (hover: hover) because tablets with a mouse report no hover support. */
+:root { --hover-surface: #26322d; --hover-line: rgba(255,255,255,.14); }
+html.light { --hover-surface: #e4ebe6; --hover-line: rgba(22,33,28,.16); }
+.hover\:bg-slate-800:hover, .hover\:bg-slate-700:hover,
+[class*="hover:bg-slate-800/"]:hover { background-color: var(--hover-surface) !important; box-shadow: inset 0 0 0 1px var(--hover-line); }
+button.rounded-full:hover:not(.btn-primary):not([class*="bg-field-"]):not([class*="bg-rust-"]):not(:disabled),
+[role="menuitem"]:hover { background-color: var(--hover-surface); }
+.btn-secondary:hover:not(:disabled), .btn-chip:hover:not(:disabled) { background: var(--hover-surface); border-color: var(--color-field-600); }
+a[class*="rounded"]:hover:not([class*="bg-field-"]):not(.btn-primary) { background-color: var(--hover-surface); }

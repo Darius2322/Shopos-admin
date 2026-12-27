@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { ChevronLeft, ChevronRight, Lock, Wrench } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Lock, Wrench, X } from 'lucide-react';
 import { Card } from './ui';
 
 type Notice = { title?: string | null; message?: string | null; cta_label?: string | null; cta_url?: string | null };
@@ -116,8 +116,29 @@ function FeatureDetail({ k, label, mode, notice, err, onBack, onMode, onSave }: 
   const soon = kind === 'soon';
   const shownTitle = n.title || (soon ? 'Coming soon' : 'This part is being updated');
   const shownMsg = n.message || (soon ? 'This feature is on its way. We will switch it on as soon as it is ready.' : 'We are making ShopOS better. Your data is safe and nothing has been lost.');
+  const [showPrev, setShowPrev] = useState(false);
   const patch = (p: Notice) => setN((x) => ({ ...x, ...p }));
 
+  const previewEl = (
+    <div className="rounded-xl bg-white text-slate-900 p-4 min-h-[260px] flex flex-col" aria-label="What owners see">
+          <div className="flex items-center gap-2.5">
+            <img src="/logo-emblem.png" alt="" width={36} height={36} className="w-9 h-9 rounded-lg object-contain" />
+            <div className="leading-tight"><div className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">ShopOS</div><div className="font-display font-semibold text-sm">{label}</div></div>
+          </div>
+          {mode === 'hidden'
+            ? <div className="flex-1 flex items-center justify-center text-sm text-slate-500 text-center">Owners do not see this feature at all.</div>
+            : <div className="flex-1 flex flex-col items-center justify-center text-center py-4">
+                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-3 ${soon ? 'bg-sky-500/10 text-sky-600' : 'bg-amber-500/10 text-amber-600'}`}>{soon ? <Lock className="w-7 h-7" /> : <Wrench className="w-7 h-7" />}</div>
+                <span className={`mb-2 rounded-full text-[11px] font-semibold px-3 py-1 ${soon ? 'bg-sky-500/15 text-sky-700' : 'bg-amber-500/15 text-amber-700'}`}>{soon ? 'Coming soon' : 'Under maintenance'}</span>
+                <p className="font-display text-xl font-semibold">{shownTitle}</p>
+                <p className="text-sm text-slate-500 max-w-xs mt-1">{shownMsg}</p>
+                <div className="flex gap-2 mt-4">
+                  {n.cta_label && n.cta_url && <span className="rounded-lg bg-emerald-700 text-white text-sm px-4 py-2">{n.cta_label}</span>}
+                  <span className="rounded-lg border border-slate-300 text-sm px-4 py-2">Go to home</span>
+                </div>
+              </div>}
+        </div>
+  );
   return (
     <div className="space-y-3">
       <button onClick={onBack} className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-ink"><ChevronLeft className="w-4 h-4" /> All features</button>
@@ -125,7 +146,7 @@ function FeatureDetail({ k, label, mode, notice, err, onBack, onMode, onSave }: 
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0"><h3 className="font-display font-semibold text-lg">{label}</h3>
             <p className="text-xs text-slate-400">{mode === 'hidden' ? 'Removed from owners\' accounts completely.' : on ? (soon ? 'Showing Coming soon to owners.' : 'Showing Under maintenance to owners.') : 'Open for everyone.'}</p></div>
-          <span className="text-[11px] text-slate-500 font-mono">{k}</span>
+          <div className="flex items-center gap-2 shrink-0"><button type="button" onClick={() => setShowPrev(true)} className="btn-chip"><Eye className="w-4 h-4" />Show preview</button><span className="text-[11px] text-slate-500 font-mono">{k}</span></div>
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 p-3">
@@ -166,26 +187,19 @@ function FeatureDetail({ k, label, mode, notice, err, onBack, onMode, onSave }: 
         <p className="text-xs h-4" role="status">{err ? <span className="text-rose-400">{err}</span> : saved === 'saving' ? <span className="text-slate-500">Saving...</span> : saved === 'saved' ? <span className="text-emerald-400">Saved. Owners see it within a minute.</span> : ''}</p>
       </Card>
 
+      {showPrev && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="What owners see">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowPrev(false)} />
+          <div className="relative w-full max-w-sm space-y-2">
+            <div className="flex items-center justify-between text-slate-200"><p className="text-sm font-medium">What owners see for {label}</p><button type="button" onClick={() => setShowPrev(false)} aria-label="Close preview" className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-slate-700"><X className="w-4 h-4" /></button></div>
+            {previewEl}
+            <a href="https://shopos-app-staging.vercel.app/?previewClosures=1" target="_blank" rel="noreferrer" className="block text-center text-xs text-slate-300 underline pt-1">See it live on the test app</a>
+          </div>
+        </div>
+      )}
       <Card className="space-y-2">
         <p className="font-medium text-sm">Preview</p>
-        <div className="rounded-xl bg-white text-slate-900 p-4 min-h-[260px] flex flex-col" aria-label="What owners see">
-          <div className="flex items-center gap-2.5">
-            <img src="/logo-emblem.png" alt="" width={36} height={36} className="w-9 h-9 rounded-lg object-contain" />
-            <div className="leading-tight"><div className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">ShopOS</div><div className="font-display font-semibold text-sm">{label}</div></div>
-          </div>
-          {mode === 'hidden'
-            ? <div className="flex-1 flex items-center justify-center text-sm text-slate-500 text-center">Owners do not see this feature at all.</div>
-            : <div className="flex-1 flex flex-col items-center justify-center text-center py-4">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-3 ${soon ? 'bg-sky-500/10 text-sky-600' : 'bg-amber-500/10 text-amber-600'}`}>{soon ? <Lock className="w-7 h-7" /> : <Wrench className="w-7 h-7" />}</div>
-                <span className={`mb-2 rounded-full text-[11px] font-semibold px-3 py-1 ${soon ? 'bg-sky-500/15 text-sky-700' : 'bg-amber-500/15 text-amber-700'}`}>{soon ? 'Coming soon' : 'Under maintenance'}</span>
-                <p className="font-display text-xl font-semibold">{shownTitle}</p>
-                <p className="text-sm text-slate-500 max-w-xs mt-1">{shownMsg}</p>
-                <div className="flex gap-2 mt-4">
-                  {n.cta_label && n.cta_url && <span className="rounded-lg bg-emerald-700 text-white text-sm px-4 py-2">{n.cta_label}</span>}
-                  <span className="rounded-lg border border-slate-300 text-sm px-4 py-2">Go to home</span>
-                </div>
-              </div>}
-        </div>
+        {previewEl}
       </Card>
     </div>
   );

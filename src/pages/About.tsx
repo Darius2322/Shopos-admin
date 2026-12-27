@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Boxes, ChevronDown, Code2, Cpu, Database, ExternalLink, Folder, Globe, Layers, Rocket, ShieldCheck, Smartphone, Wrench, Zap } from 'lucide-react';
+import { Boxes, ChevronDown, Code2, Cpu, Database, ExternalLink, Folder, Globe, Layers, Rocket, ShieldCheck, Smartphone, Sparkles, Table2, Wrench, Zap } from 'lucide-react';
 import { Card } from '../components/ui';
 import { CODE_DETAIL } from '../lib/codeStats';
 
@@ -71,6 +71,41 @@ const STACK: { title: string; icon: typeof Code2; items: Tech[] }[] = [
   ] },
 ];
 
+
+const FEATURES: { title: string; text: string; points: string[] }[] = [
+  { title: 'Point of sale', text: 'Rings up sales fast, on any device, with or without internet.', points: ['Barcode, search and quick keys', 'Cash, M-Pesa, card and part payment', 'Receipts by print, WhatsApp, SMS or link', 'Refunds and cancellations with approval'] },
+  { title: 'Inventory', text: 'Knows what is on the shelf and what is running low.', points: ['Stock in, adjustments, damage and transfers', 'Low-stock alerts and batches with expiry', 'Bundles, categories and price levels', 'Every stock change is logged'] },
+  { title: 'Customers and debts', text: 'Keeps credit under control and gets people paying.', points: ['Customer profiles, loyalty points and limits', 'Debt records with promise dates', 'Record payment and send a reminder', 'Statements and one secure customer link'] },
+  { title: 'Suppliers and purchases', text: 'Tracks what is bought, from whom, and what is still owed.', points: ['Supplier list and purchase orders', 'Paid, part-paid and on-credit purchases', 'Stock added on receipt'] },
+  { title: 'Money and reports', text: 'Shows how the business is really doing.', points: ['Expenses by category', 'Profit, sales and stock reports', 'Targets and commission', 'Employee payments and payroll'] },
+  { title: 'Quotations and invoices', text: 'Professional documents that turn into sales.', points: ['Quote to invoice to payment', 'Shareable, printable, PDF-ready', 'Payment links on every document'] },
+  { title: 'Bookings', text: 'Customers book online, the shop sees it at once.', points: ['Public booking page per business', 'Services, staff and opening hours', 'Reminders and an AI assistant'] },
+  { title: 'Messages and WhatsApp', text: 'Talk to customers without leaving the app.', points: ['WhatsApp inbox with human replies', 'Agent name shown on each reply', 'SMS credit paid by the shop owner', 'Access controlled per account'] },
+  { title: 'Event calendar', text: 'A diary that fills itself with everything that happened.', points: ['Day and list views', 'Sales, stock, customers, debts and more under sub-topics', 'Notes and alarms for future days'] },
+  { title: 'Team and branches', text: 'Many people and many shops, each seeing only what they should.', points: ['Roles and per-person permissions', 'Branch switching and branch reports', 'Take a break and device sessions'] },
+  { title: 'Developer API', text: 'Lets other software talk to a shop, safely.', points: ['Approval, keys shown once, hashed storage', 'Rate limits, IP lists and expiry', 'Copy-ready commands and usage graphs'] },
+  { title: 'Offline first', text: 'The shop never stops because the network did.', points: ['Everything is saved on the device first', 'Queue replays in order when back online', 'Sync status always visible'] },
+  { title: 'Notifications and reminders', text: 'The right nudge at the right time.', points: ['In-app bell, phone notifications and alarms', 'Evening summary and debt reminders', 'Update notes before and after an update'] },
+  { title: 'Admin portal', text: 'How ShopOS itself is run.', points: ['Businesses, plans, free trials and approvals', 'Live builds, releases and versions', 'Feature switches with coming-soon and maintenance pages', 'Activity calendar of every admin action'] },
+];
+
+const DATABASE: { title: string; text: string; items: string[] }[] = [
+  { title: 'Business and people', text: 'Who a shop is and who works there.', items: ['businesses', 'branches', 'profiles', 'profile_permissions', 'owner_requests', 'device_sessions'] },
+  { title: 'Selling', text: 'Everything about a sale.', items: ['sales', 'sale_items', 'payments', 'refunds', 'sale_cancellations', 'quotations', 'invoices'] },
+  { title: 'Stock and buying', text: 'Goods in, goods out.', items: ['products', 'inventory_movements', 'product_batches', 'suppliers', 'purchases', 'categories'] },
+  { title: 'Money owed', text: 'Credit and what comes back.', items: ['customers', 'debts', 'expenses', 'employee_payments', 'loyalty_settings'] },
+  { title: 'Platform', text: 'What the admin runs.', items: ['platform_settings', 'platform_maintenance', 'platform_admins', 'app_releases', 'packages', 'audit_log', 'admin_actions', 'account_deletions'] },
+  { title: 'Messaging and API', text: 'Outbound messages and integrations.', items: ['wa_connections', 'wa_access', 'api_keys', 'api_usage_daily', 'calendar_notes', 'notifications'] },
+];
+
+const FUNCTIONS: [string, string][] = [
+  ['api', 'The public developer API'], ['payhero, pay-api, pay-hook', 'M-Pesa payments and their callbacks'],
+  ['auto-approve-owner', 'Approves new shops automatically when it is safe'], ['claim-owner-account', 'Lets a new owner take over their account'],
+  ['email-2fa, email-check', 'Email sign-in codes and email checking'], ['admin-send-email', 'Admin writes to a business'],
+  ['delete-my-account, admin-restore-business', 'Close an account and bring it back within 30 days'], ['deploy-rebuild, deploy-status, staging-heal', 'Build, retry and report on every push'],
+  ['github-release', 'Publishes Android and desktop installers'], ['bk-assistant', 'The booking assistant'],
+];
+
 const SURFACES: { name: string; where: string; what: string }[] = [
   { name: 'ShopOS app', where: 'app.shopos.co.ke', what: 'POS, stock, customers, debts, reports, staff, messages and more for each shop' },
   { name: 'Booking site', where: 'booking.shopos.co.ke', what: 'Online bookings with its own landing page and assistant' },
@@ -102,7 +137,9 @@ const FLOW: { step: string; text: string }[] = [
 const SUBS = [
   ['overview', 'Overview', Boxes],
   ['languages', 'Languages', Code2],
+  ['features', 'Features', Sparkles],
   ['stack', 'Tech stack', Layers],
+  ['data', 'Data and functions', Table2],
   ['surfaces', 'What it ships', Globe],
   ['security', 'Security', ShieldCheck],
   ['delivery', 'Delivery', Wrench],
@@ -235,6 +272,42 @@ export default function About() {
                 )}
               </Card>
             ); })}
+          </div>
+        </div>
+      )}
+
+      {sub === 'features' && (
+        <div>
+          <Heading title="Features" sub="Everything a shop can do, grouped by area." />
+          <div className="grid md:grid-cols-2 gap-3">
+            {FEATURES.map((f) => (
+              <Card key={f.title}>
+                <div className="text-sm font-semibold text-ink">{f.title}</div>
+                <p className="text-sm text-slate-400 mt-1">{f.text}</p>
+                <ul className="mt-3 space-y-1.5">{f.points.map((x) => <li key={x} className="text-sm text-slate-300 flex gap-2"><span className="mt-2 w-1.5 h-1.5 rounded-full bg-field-600 shrink-0" aria-hidden="true" />{x}</li>)}</ul>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {sub === 'data' && (
+        <div className="space-y-5">
+          <div>
+            <Heading title="Data" sub="The main tables, grouped by what they hold. Every one is protected by row-level rules." />
+            <div className="grid md:grid-cols-2 gap-3">
+              {DATABASE.map((g) => (
+                <Card key={g.title}>
+                  <div className="text-sm font-semibold text-ink">{g.title}</div>
+                  <p className="text-xs text-slate-400 mt-0.5">{g.text}</p>
+                  <div className="flex flex-wrap gap-1.5 mt-3">{g.items.map((t) => <span key={t} className="font-mono text-[11px] rounded-md bg-slate-500/15 text-slate-300 px-2 py-1">{t}</span>)}</div>
+                </Card>
+              ))}
+            </div>
+          </div>
+          <div>
+            <Heading title="Server functions" sub="The code that runs on the server, never in the browser." />
+            <Card><ul className="divide-y divide-slate-500/20">{FUNCTIONS.map(([n, w]) => <li key={n} className="py-2.5 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4"><span className="font-mono text-xs text-field-700 sm:w-72 shrink-0">{n}</span><span className="text-sm text-slate-300">{w}</span></li>)}</ul></Card>
           </div>
         </div>
       )}

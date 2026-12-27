@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { MessageSquareText, KeyRound, Tag, Clock, Radio, CalendarCheck, ChevronDown, Bell, BellOff, Headphones, Briefcase, Cpu, LayoutDashboard, Users, Building2, Store, ScrollText, LifeBuoy, LogOut, Settings, X, Sparkles, ShieldCheck, Star, RefreshCw, BarChart3, Terminal, Database, Wallet, Bot, Trash2, Package, Palette, Rocket, Globe, Activity   , History, Smartphone, MonitorSmartphone, Link2, Layers } from 'lucide-react';
 
-import { PanelLeftOpen, PanelLeftClose, Hammer, Info } from 'lucide-react';
+import { PanelLeftOpen, PanelLeftClose, Hammer, Info, CalendarDays } from 'lucide-react';
 import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges } from '../lib/badges';
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'about' | 'changelog' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
+export type Tab = 'calendar' | 'about' | 'changelog' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -60,6 +60,7 @@ export const TABS: [Tab, string, any][] = [
   ['gl_analytics', 'Release analytics', BarChart3],
   ['live', 'Live terminal', Radio],
   ['monitor', 'Monitor', Terminal],
+  ['calendar', 'Activity calendar', CalendarDays],
   ['audit', 'Audit Logs', ScrollText],
   ['support', 'Support', LifeBuoy],
   ['settings', 'Platform Settings', Settings],
@@ -90,7 +91,7 @@ const GROUPS: Group[] = [
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'builds', label: 'Builds & apps', icon: Hammer, tabs: ['gl_builds', 'changelog', 'gl_apps', 'apps'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'audit', 'settings', 'fonts'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'calendar', 'audit', 'settings', 'fonts'] },
   { id: 'about', label: 'About', icon: Info, tabs: ['about'] },
 ];
 /** The id of the menu section a page belongs to, used by the phone bottom bar to light the right tab. */
