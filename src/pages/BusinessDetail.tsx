@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { ArrowLeft, KeyRound, Pause, Play, RefreshCw, ShieldOff, Star, XCircle, Lock, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, KeyRound, Pause, Play, RefreshCw, ShieldOff, Star, XCircle, Lock, Trash2, Undo2, ExternalLink, Copy, Check } from 'lucide-react';
 import { Card, EmptyState, ErrorText, Skeleton, StatusBadge } from '../components/ui';
 import { OtpDeliveryActions } from '../components/OtpDeliveryActions';
 import { formatExpiry } from '../components/DurationSelect';
@@ -39,6 +39,7 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
   const [activity, setActivity] = useState<{ occurred_at: string; kind: string; detail: string | null; actor_name: string | null; was_offline: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabId>('profile');
+  const [linkCopied, setLinkCopied] = useState(false);
   const [changeEmail, setChangeEmail] = useState(false);
   const [changePhone, setChangePhone] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
@@ -266,6 +267,17 @@ export default function BusinessDetail({ supabase, businessId, onBack }: { supab
           </div>
           <StatusBadge status={business.status} />
         </div>
+        {(business as { slug?: string | null }).slug && (() => {
+          const link = `https://www.shopos.co.ke/book/${(business as { slug: string }).slug}`;
+          return (
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 p-2.5">
+              <span className="text-xs text-slate-400">Business link</span>
+              <span className="text-xs font-mono text-slate-300 truncate min-w-0 flex-1">{link}</span>
+              <a href={link} target="_blank" rel="noopener noreferrer" className="btn-secondary text-xs !min-h-[34px] inline-flex items-center gap-1.5"><ExternalLink className="w-3.5 h-3.5" />View</a>
+              <button type="button" onClick={() => { void navigator.clipboard?.writeText(link).then(() => { setLinkCopied(true); window.setTimeout(() => setLinkCopied(false), 1800); }); }} className="btn-primary text-xs !min-h-[34px] inline-flex items-center gap-1.5">{linkCopied ? <><Check className="w-3.5 h-3.5" />Copied</> : <><Copy className="w-3.5 h-3.5" />Copy</>}</button>
+            </div>
+          );
+        })()}
 
         <div className="mt-4">
           <ContactTiles supabase={supabase} businessId={businessId} mode="overview" refreshKey={historyKey}

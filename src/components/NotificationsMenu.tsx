@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useScrollLock } from '../lib/scrollLock';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Bell, ChevronRight } from 'lucide-react';
 import type { Tab } from './Sidebar';
@@ -15,6 +17,7 @@ export function NotificationsMenu({ supabase, onGo }: { supabase: SupabaseClient
   const [seen, setSeen] = useState(readSeen());
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  useScrollLock(open);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_inbox', { p_limit: 40, p_before: null });
@@ -51,6 +54,7 @@ export function NotificationsMenu({ supabase, onGo }: { supabase: SupabaseClient
         <Bell className="w-5 h-5" />
         {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rust-500 text-white text-[10px] leading-[18px] text-center font-semibold">{count > 9 ? '9+' : count}</span>}
       </button>
+      {open && createPortal(<div aria-hidden="true" className="fixed inset-0 z-[29] bg-black/30 backdrop-blur-sm" />, document.body)}
       {open && (
         <div className="fixed right-2 left-2 top-14 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[70vh] overflow-y-auto card p-2 z-[60] shadow-lg">
           <div className="flex items-center justify-between px-2 py-1">

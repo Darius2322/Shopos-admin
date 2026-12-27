@@ -137,13 +137,19 @@ function NavList({ tab, onSelect, badges }: { tab: Tab; onSelect: (tab: Tab) => 
         const GIcon = g.icon; const expanded = openId === g.id; const inside = flat(g).includes(tab);
         return (
           <div key={g.id} className={`rounded-xl ${expanded ? 'bg-slate-800/40' : ''}`}>
-            <button onClick={() => setOpenId(expanded ? null : g.id)} aria-expanded={expanded}
-              className={`w-full flex items-center gap-3 px-3 h-11 rounded-xl text-left text-sm font-semibold transition-colors hover:bg-slate-800 ${inside ? 'text-ink' : 'text-slate-300'}`}>
-              <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${inside ? 'bg-field-600 text-paper' : 'bg-slate-800 text-slate-400'}`}><GIcon className="w-4 h-4" /></span>
-              <span className="flex-1 truncate">{g.label}</span>
-              {!expanded && <BadgeDot n={groupCount(badges, flat(g))} />}
-              <ChevronDown className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${expanded ? '' : '-rotate-90'}`} />
-            </button>
+            <div className={`flex items-center rounded-xl transition-colors hover:bg-slate-800 ${inside ? 'text-ink' : 'text-slate-300'}`}>
+              {/* Tap the name: go straight to the first page and show the list. The arrow only shows or hides the list. */}
+              <button onClick={() => { const first = flat(g)[0]; setOpenId(g.id); if (first && !inside) onSelect(first); }}
+                className="flex-1 min-w-0 flex items-center gap-3 pl-3 pr-1 h-11 rounded-l-xl text-left text-sm font-semibold">
+                <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${inside ? 'bg-field-600 text-paper' : 'bg-slate-800 text-slate-400'}`}><GIcon className="w-4 h-4" /></span>
+                <span className="flex-1 truncate">{g.label}</span>
+                {!expanded && <BadgeDot n={groupCount(badges, flat(g))} />}
+              </button>
+              <button onClick={() => setOpenId(expanded ? null : g.id)} aria-expanded={expanded} aria-label={`${expanded ? 'Hide' : 'Show'} ${g.label} pages`}
+                className="w-10 h-11 shrink-0 inline-flex items-center justify-center rounded-r-xl text-slate-500 hover:text-ink">
+                <ChevronDown className={`w-4 h-4 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+              </button>
+            </div>
             {expanded && (
               <ul className="pb-1.5 pl-[2.6rem] pr-1 space-y-0.5">
                 {g.tabs.map((n) => (isGroup(n) ? subGroup(n) : item(n)))}

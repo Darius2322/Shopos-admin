@@ -99,6 +99,19 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
     finally { setSweeping(false); }
   }
 
+  /** Approve one request straight from the list (the same safe route as automatic approval). */
+  async function approveOne(w: OwnerRequest) {
+    setBusy(w.id); setError(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${supabaseUrl}/functions/v1/auto-approve-owner`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ requestId: w.id, force: true }) });
+      const out = await res.json().catch(() => ({}));
+      if (!out?.auto) setError('That one needs a manual look. Open it to see why.');
+      await load();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not approve'); }
+    finally { setBusy(null); }
+  }
+
   async function submitDecision() {
     if (!reasonPromptFor) return;
     setBusy(reasonPromptFor.id); setError(null);
@@ -126,7 +139,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
       <PortalSwitchCard supabase={supabase} />
       <SignupActivity supabase={supabase} />
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <h2 className="font-display font-semibold text-lg">Owner sign-up requests</h2>
+        <div><h2 className="font-display font-semibold text-lg">Owner sign-up requests</h2><p className="text-xs text-slate-400">With automatic approval on, you only need Approve for a request held back for review.</p></div>
         {requests.some((x) => x.status === 'pending') && (
           <button onClick={approveWaiting} disabled={sweeping} className="btn-primary text-sm inline-flex items-center gap-1.5 min-h-[38px]"><Zap className="w-4 h-4" />{sweeping ? 'Approving…' : `Approve ${requests.filter((x) => x.status === 'pending').length} waiting`}</button>
         )}
@@ -145,6 +158,7 @@ export default function OwnerRequests({ supabase }: { supabase: SupabaseClient }
                 {r.phone && <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`tel:${r.phone}`}><Phone className="w-3.5 h-3.5" />Call</a>}
                 {r.phone && <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`https://wa.me/${waNumber(r.phone)}`} target="_blank" rel="noopener noreferrer"><MessageCircle className="w-3.5 h-3.5" />WhatsApp</a>}
                 <a className={contactBtn + ' !min-h-[34px] !px-2.5 text-xs'} href={`mailto:${r.email}`}><Mail className="w-3.5 h-3.5" />Email</a>
+                {r.status === 'pending' && <button onClick={() => void approveOne(r)} disabled={busy === r.id} className="btn-primary !min-h-[34px] !px-3 text-xs inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" />{busy === r.id ? 'Approving…' : 'Approve'}</button>}
               </span>
             </span>
             <StatusBadge status={r.status} />

@@ -13,7 +13,7 @@ export function DialogHost() {
   useBackClose(!!cur, () => { if (cur) close(() => (cur.kind === 'confirm' ? cur.resolve(false) : cur.kind === 'prompt' ? cur.resolve(null) : cur.resolve())); });
   if (!cur) return null;
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-2xl bg-paper-raised border border-slate-200 p-5 shadow-xl">
         <p className="text-base font-medium text-ink whitespace-pre-line">{cur.message}</p>
         {cur.kind === 'prompt' && (

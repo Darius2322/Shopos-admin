@@ -1,3 +1,4 @@
+import { useScrollLock } from '../lib/scrollLock';
 import { ReactNode, useEffect } from 'react';
 import { X, Inbox, AlertCircle, CheckCircle2 } from 'lucide-react';
 
@@ -111,12 +112,13 @@ export function ErrorText({ children }: { children: ReactNode }) {
 
 /** A pop-up page over the current screen. Closes on the dark background, the X, or Escape. */
 export function Modal({ title, subtitle, onClose, children, wide = false }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useScrollLock();
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'} max-h-[90vh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl`}>
         <div className="flex items-start justify-between gap-3 p-4 border-b border-slate-800">
           <div className="min-w-0"><p className="font-medium">{title}</p>{subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}</div>

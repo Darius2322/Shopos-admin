@@ -6,7 +6,7 @@ import { Save, KeyRound } from 'lucide-react';
 import { Card, ErrorText, Skeleton } from '../components/ui';
 import { LegalEditor } from '../components/LegalEditor';
 import { askConfirm } from '../lib/dialog';
-import { PartNoticesCard } from '../components/PartNoticesCard';
+import { FeatureRows } from '../components/FeatureRows';
 
 interface PlatformSettings {
   id: string;
@@ -387,7 +387,7 @@ function MaintenanceCard({ supabase }: { supabase: SupabaseClient }) {
             {app.closed ? 'The whole app is CLOSED.' : app.parts.length ? `Open, with ${app.parts.length} part${app.parts.length === 1 ? '' : 's'} closed.` : 'The app is open.'}
             {!app.closed && app.parts.length > 0 && <div className="flex flex-wrap gap-1.5 mt-2">{app.parts.map((k) => <span key={k} className="text-xs rounded-full bg-amber-500/20 px-2.5 py-0.5">{PARTS.find(([x]) => x === k)?.[1] ?? k}</span>)}</div>}
           </div>
-          <div><p className="text-xs text-slate-400 mb-1">Close only these parts, for everyone</p><PartList value={app.parts} disabled={busy} onChange={(v) => { setApp({ ...app, parts: v }); void saveApp(app.closed, v); }} /></div>
+          <FeatureRows supabase={supabase} parts={PARTS} onChanged={() => { touched(); void load(); }} />
           <label className="block"><span className="block text-xs text-slate-400 mb-1">Message shown to shops (optional, saved when you leave the box)</span><input className="input" maxLength={300} value={app.message} onBlur={() => { if (app.closed || app.parts.length) void saveApp(app.closed); }} onChange={(e) => setApp({ ...app, message: e.target.value })} placeholder="We are updating ShopOS. Back shortly." /></label>
           <label className="block"><span className="block text-xs text-slate-400 mb-1">Back around (optional)</span><input className="input" type="datetime-local" value={app.backAt} onBlur={() => { if (app.closed || app.parts.length) void saveApp(app.closed); }} onChange={(e) => setApp({ ...app, backAt: e.target.value })} /></label>
           <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 p-3">
@@ -416,7 +416,6 @@ function MaintenanceCard({ supabase }: { supabase: SupabaseClient }) {
           </div>
         </Card>
       )}
-      {tab === 'app' && <div className="mt-4"><PartNoticesCard supabase={supabase} parts={PARTS} /></div>}
 
       {tab === 'schedule' && <ScheduleTab supabase={supabase} PartList={PartList} />}
 
