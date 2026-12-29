@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export interface Badges { requests: number; package_requests: number; packages_expiring: number; features: number; reviews: number; support: number; installers: number; bk_hide_requests: number }
-const EMPTY: Badges = { requests: 0, package_requests: 0, packages_expiring: 0, features: 0, reviews: 0, support: 0, installers: 0, bk_hide_requests: 0 };
+export interface Badges { requests: number; package_requests: number; packages_expiring: number; features: number; reviews: number; support: number; installers: number; bk_hide_requests: number; ai_chats: number }
+const EMPTY: Badges = { requests: 0, package_requests: 0, packages_expiring: 0, features: 0, reviews: 0, support: 0, installers: 0, bk_hide_requests: 0, ai_chats: 0 };
 
 let current: Badges = EMPTY;
 const listeners = new Set<(b: Badges) => void>();
@@ -50,8 +50,9 @@ const KINDS: [keyof Badges, string, [number, number][], number[]][] = [
   ['bk_hide_requests', 'A business asked to hide a review', [[523, 0], [659, 0.15], [523, 0.3]], [200, 100, 200]],
   ['features', 'New feature request', [[440, 0], [554, 0.15]], [150]],
   ['installers', 'New installer request', [[587, 0], [740, 0.15]], [150]],
+  ['ai_chats', 'A website visitor needs a person to answer', [[659, 0], [784, 0.14], [988, 0.28], [1319, 0.42]], [250, 100, 250]],
 ];
-function toast(text: string) {
+export function toast(text: string) {
   try {
     const el = document.createElement('div'); el.textContent = text; el.setAttribute('role', 'status');
     el.style.cssText = 'position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483000;max-width:88vw;background:#0f766e;color:#fff;font:600 13px system-ui,sans-serif;padding:10px 16px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.35)';
@@ -68,7 +69,7 @@ function announce(next: Badges, prev: Badges) {
   try { navigator.vibrate?.(buzz); } catch { /* ignore */ }
   try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('ShopOS Admin', { body: label + extra, icon: '/logo-emblem.png' }); } catch { /* ignore */ }
 }
-const total = (b: Badges) => b.requests + b.package_requests + b.features + b.reviews + b.support + b.installers + b.bk_hide_requests;
+const total = (b: Badges) => b.requests + b.package_requests + b.features + b.reviews + b.support + b.installers + b.bk_hide_requests + b.ai_chats;
 let seeded = false;
 
 export async function refreshBadges() {
@@ -113,7 +114,7 @@ export function markTabSeen(tab: string) {
   seen = { ...seen, [tab]: n }; try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch { /* ignore */ }
   listeners.forEach((l) => l({ ...current }));
 }
-export const badgeFor = (b: Badges, tab: string): number => Math.max(0, rawFor(b, tab) - Math.min(seen[tab] ?? 0, rawFor(b, tab)));
+export const badgeFor = (b: Badges, tab: string): number => tab === 'aic_chats' ? b.ai_chats : Math.max(0, rawFor(b, tab) - Math.min(seen[tab] ?? 0, rawFor(b, tab)));
 const rawFor = (b: Badges, tab: string): number =>
   tab === 'requests' ? b.requests : tab === 'packages' ? b.package_requests : tab === 'features' ? b.features
   : tab === 'reviews' ? b.reviews + b.bk_hide_requests : tab === 'support' ? b.support : (tab === 'installers' || tab === 'apps') ? b.installers : 0;

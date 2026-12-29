@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Bot, ChevronLeft, CheckCheck, Clipboard, Hand, Info, Loader2, MessageSquare, Power, RefreshCw, Send, StickyNote, Trash2, UserRound, X, Zap } from 'lucide-react';
 import { Card } from '../components/ui';
-import { chime, soundOn } from '../lib/badges';
+import { chime, soundOn, toast } from '../lib/badges';
 
 interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number }
 interface Chat { id: string; status: 'ai' | 'waiting' | 'human' | 'closed'; visitor_name: string | null; visitor_contact: string | null; page: string | null; created_at: string; last_message_at: string; admin_unread: boolean; handled_by: string | null; handoff_reason: 'asked_for_person' | 'ai_unsure' | 'visitor_button' | null; admin_note: string | null; visitor_no: number | null; last_preview: string | null; last_role: 'visitor' | 'ai' | 'agent' | null }
@@ -135,6 +135,8 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
   const [aiOn, setAiOn] = useState<boolean | null>(null);
   const [toggling, setToggling] = useState(false);
   const seenWaiting = useRef<Set<string> | null>(null);
+  const [updated, setUpdated] = useState<Date | null>(null);
+  const [spin, setSpin] = useState(false);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('site_chats').select('*').order('last_message_at', { ascending: false }).limit(200);
@@ -143,12 +145,27 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
     const list = (data ?? []) as Chat[];
     const waitingNow = list.filter((c) => c.status === 'waiting');
     // A short chime when a new chat starts waiting for a person.
-    if (seenWaiting.current && waitingNow.some((c) => !seenWaiting.current!.has(c.id)) && soundOn()) chime();
+    const fresh = seenWaiting.current ? waitingNow.filter((c) => !seenWaiting.current!.has(c.id)) : [];
+    if (fresh.length) {
+      const text = `🙋 ${label(fresh[0])} needs a person${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`;
+      toast(text);
+      if (soundOn()) chime([[659, 0], [784, 0.14], [988, 0.28], [1319, 0.42]]);
+      try { navigator.vibrate?.([250, 100, 250]); } catch { /* ignore */ }
+      try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification('ShopOS Admin', { body: text.replace('🙋 ', '') }); } catch { /* ignore */ }
+    }
     seenWaiting.current = new Set(waitingNow.map((c) => c.id));
-    setChats(list); setBusy(false); onWaiting(waitingNow.length);
+    setChats(list); setBusy(false); onWaiting(waitingNow.length); setUpdated(new Date());
     setOpen((o) => (o ? list.find((c) => c.id === o.id) ?? o : o));
   }, [supabase, onWaiting]);
   useEffect(() => { void load(); const t = window.setInterval(() => void load(), 6000); return () => window.clearInterval(t); }, [load]);
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, '');
+    const n = chats.filter((c) => c.status === 'waiting').length;
+    document.title = n ? `(${n}) ${base}` : base;
+    return () => { document.title = base; };
+  }, [chats]);
+  useEffect(() => { try { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* ignore */ } }, []);
+  async function refreshNow() { setSpin(true); await load(); window.setTimeout(() => setSpin(false), 600); }
   useEffect(() => { void (async () => { const { data } = await supabase.from('site_ai_settings').select('enabled').eq('id', 1).maybeSingle(); if (data) setAiOn(!!data.enabled); })(); }, [supabase]);
 
   /** Switch the assistant off or on for the whole website (every chat). */
@@ -159,7 +176,7 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
     if (data) {
       const d = data as Settings;
       const { error } = await supabase.rpc('admin_ai_site_set', { p_enabled: !aiOn, p_handoff_enabled: d.handoff_enabled, p_greeting: d.greeting, p_paused_message: d.paused_message, p_handoff_message: d.handoff_message, p_extra_rules: d.extra_rules, p_extra_knowledge: d.extra_knowledge, p_keep_days: d.keep_days });
-      if (!error) setAiOn(!aiOn);
+      if (!error) { setAiOn(!aiOn); toast(!aiOn ? '🤖 Assistant is ON. It will answer visitors on the website.' : '😴 Assistant is OFF. Visitors see your resting message.'); }
     }
     setToggling(false);
   }
@@ -169,16 +186,34 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
   const unread = chats.filter((c) => c.admin_unread).length;
   const tabs: ['all' | Chat['status'], string, number][] = [['all', 'All', chats.length], ['waiting', 'Waiting', count('waiting')], ['human', 'With team', count('human')], ['ai', 'Assistant', count('ai')], ['closed', 'Done', count('closed')]];
 
+  const today = chats.filter((c) => new Date(c.created_at).toDateString() === new Date().toDateString()).length;
+  const stats: [string, string, number, string][] = [['💬', 'Chats today', today, 'text-slate-100'], ['🙋', 'Waiting for you', count('waiting'), 'text-amber-300'], ['🧑‍💼', 'With our team', count('human'), 'text-sky-300'], ['🤖', 'Handled by the assistant', count('ai'), 'text-emerald-300']];
   return (
-    <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/40 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
+    <div className="space-y-3">
+      <div className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${aiOn === false ? 'border-rose-500/40 bg-rose-500/10' : 'border-emerald-500/40 bg-emerald-500/10'}`}>
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="relative flex w-3 h-3 shrink-0" aria-hidden="true"><span className={`absolute inset-0 rounded-full animate-ping opacity-60 ${aiOn === false ? 'bg-rose-400' : 'bg-emerald-400'}`} /><span className={`relative w-3 h-3 rounded-full ${aiOn === false ? 'bg-rose-400' : 'bg-emerald-400'}`} /></span>
+          <div className="min-w-0">
+            <p className="font-medium text-sm">{aiOn === null ? 'Checking the assistant…' : aiOn ? '🤖 The assistant is ON and answering visitors' : '😴 The assistant is OFF. Visitors see your resting message'}</p>
+            <p className="text-[11px] text-slate-400">Live{updated ? ` · updated ${updated.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''} · refreshes by itself every few seconds</p>
+          </div>
+        </div>
+        <button onClick={() => void toggleAi()} disabled={aiOn === null || toggling} role="switch" aria-checked={!!aiOn} aria-label="Assistant on the website" className="inline-flex items-center gap-2.5 h-10 pl-4 pr-2 rounded-full bg-slate-900/70 text-sm font-medium">
+          {aiOn ? 'ON' : 'OFF'}
+          <span className={`w-12 h-7 rounded-full relative transition-colors ${aiOn ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-all ${aiOn ? 'left-6' : 'left-1'}`} /></span>
+        </button>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {stats.map(([emoji, name, n, tone]) => <div key={name} className="card p-3 flex items-center gap-3"><span className="text-2xl" aria-hidden="true">{emoji}</span><div><div className={`font-display text-xl font-semibold leading-none ${tone}`}>{n}</div><div className="text-[11px] text-slate-400 mt-1">{name}</div></div></div>)}
+      </div>
+    <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/40 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:h-[calc(100vh-400px)] lg:min-h-[520px]">
       {/* Chat list, like the WhatsApp home screen */}
       <div className={`flex flex-col min-h-0 lg:border-r border-slate-800 ${open ? 'hidden lg:flex' : 'flex'}`}>
         <div className="p-3 space-y-2 border-b border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-display font-semibold">Chats{unread ? <span className="ml-2 text-xs rounded-full bg-emerald-500 text-white px-2 py-0.5">{unread} new</span> : null}</h3>
             <div className="flex items-center gap-1">
-              <button onClick={() => void toggleAi()} disabled={aiOn === null || toggling} title={aiOn ? 'Stop the assistant answering on the website' : 'Let the assistant answer on the website'} className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium ${aiOn ? 'bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25' : 'bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'}`}><Power className="w-3.5 h-3.5" />Assistant {aiOn === null ? '…' : aiOn ? 'on' : 'off'}</button>
-              <button onClick={() => void load()} aria-label="Refresh" className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><RefreshCw className="w-4 h-4" /></button>
+              <button onClick={() => void refreshNow()} aria-label="Refresh" className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><RefreshCw className={`w-4 h-4 ${spin ? 'animate-spin' : ''}`} /></button>
             </div>
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
@@ -210,6 +245,7 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
       <div className={`min-h-0 ${open ? 'flex flex-col' : 'hidden lg:flex lg:items-center lg:justify-center'}`}>
         {open ? <Thread key={open.id} supabase={supabase} chat={open} onBack={() => { setOpen(null); void load(); }} onChanged={load} /> : <div className="text-center text-sm text-slate-400 px-8"><MessageSquare className="w-10 h-10 mx-auto mb-3 text-slate-600" aria-hidden="true" />Pick a chat to read it and reply.</div>}
       </div>
+    </div>
     </div>
   );
 }
@@ -263,7 +299,7 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
     if (error) { setErr(/closed/i.test(error.message) ? 'This chat is closed.' : 'Could not send. Try again.'); return; }
     setText(''); setQuick(false); await load(); await onChanged();
   }
-  async function setStatus(st: 'ai' | 'human' | 'closed') { setBusy(true); await supabase.rpc('admin_site_chat_status', { p_chat: chat.id, p_status: st }); setBusy(false); await onChanged(); }
+  async function setStatus(st: 'ai' | 'human' | 'closed') { setBusy(true); const { error } = await supabase.rpc('admin_site_chat_status', { p_chat: chat.id, p_status: st }); setBusy(false); if (!error) toast(st === 'ai' ? '🤖 AI is answering this chat again' : st === 'human' ? '🙋 AI is off for this chat. You are answering.' : '✅ Chat marked as done'); await onChanged(); }
   async function del() { if (!window.confirm('Delete this whole chat? This cannot be undone.')) return; await supabase.rpc('admin_site_chat_delete', { p_chat: chat.id }); await onChanged(); onBack(); }
   async function saveNote() { await supabase.rpc('admin_site_chat_note', { p_chat: chat.id, p_note: note }); setNoteSaved(true); window.setTimeout(() => setNoteSaved(false), 2000); }
   async function copyAll() {
@@ -284,7 +320,7 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
         <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{label(chat)}</p><p className={`text-[11px] truncate ${chat.status === 'waiting' ? 'text-amber-300' : 'text-slate-400'}`}>{subtitle}</p></div>
         {!closed && (
           <button onClick={() => void setStatus(aiAnswering ? 'human' : 'ai')} disabled={busy} role="switch" aria-checked={aiAnswering} title={aiAnswering ? 'Stop the assistant and answer yourself' : 'Let the assistant answer this chat again'} className="inline-flex items-center gap-2 h-8 pl-2 pr-1.5 rounded-full bg-slate-900/60 text-xs">
-            <Bot className="w-3.5 h-3.5" aria-hidden="true" />AI {aiAnswering ? 'on' : 'off'}
+            <Bot className="w-3.5 h-3.5" aria-hidden="true" />{aiAnswering ? 'AI answering' : 'AI paused · you answer'}
             <span className={`w-9 h-5 rounded-full relative transition-colors ${aiAnswering ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${aiAnswering ? 'left-[18px]' : 'left-0.5'}`} /></span>
           </button>
         )}
