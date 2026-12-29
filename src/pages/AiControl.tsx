@@ -18,7 +18,7 @@ const when = (iso: string) => { const d = new Date(iso); const today = new Date(
 /** Controls for the website assistant: switch it on or off, change what it says, take a chat over from it, and reply as a person. */
 export default function AiControl({ supabase, view }: { supabase: SupabaseClient; view: 'chats' | 'settings' }) {
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className={`${view === 'chats' ? 'max-w-6xl' : 'max-w-4xl'} space-y-4`}>
       <div>
         <h2 className="font-display text-lg font-semibold">{view === 'chats' ? 'Conversations' : 'Assistant settings'}</h2>
         <p className="text-xs text-slate-400">The assistant on the ShopOS website. It only answers about ShopOS and can never see a shop or an account.</p>
@@ -31,6 +31,23 @@ export default function AiControl({ supabase, view }: { supabase: SupabaseClient
 function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onChange} className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${on ? 'bg-field-600' : 'bg-slate-600'}`}><span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} /></button>;
 }
+
+const RULE_IDEAS = [
+  'If the visitor writes in Swahili, reply in Swahili.',
+  'Never promise discounts, refunds or special prices. Offer to pass the visitor to the team instead.',
+  'When asked about price, quote only the packages listed and mention the free trial if there is one.',
+  'If someone reports a payment, M-Pesa or login problem, say sorry and offer to pass them to the team.',
+  'Ask what kind of business the visitor runs before suggesting a package.',
+  'Keep every answer under four short lines.',
+  'Never talk about other companies or compare ShopOS with competitors.',
+  'End every answer by asking if there is anything else you can help with.',
+];
+const KNOWLEDGE_IDEAS = [
+  'Our office is open Monday to Saturday, 8am to 6pm (East Africa Time).',
+  'New shops get a free trial. No card is needed to start.',
+  'Setup help is free: our team can add your first products with you.',
+  'Payments are by M-Pesa. Receipts are sent by WhatsApp or SMS.',
+];
 
 function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
   const [s, setS] = useState<Settings | null>(null);
@@ -63,7 +80,10 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
       </Card>
       <Card className="space-y-3">
         <p className="font-medium text-sm">Teach and guide it</p>
+        <p className="text-xs text-slate-400">Rules tell it how to behave. Information tells it facts about ShopOS. Tap an idea to add it, then edit it as you like.</p>
+        <div className="flex flex-wrap gap-1.5">{RULE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_rules: (s.extra_rules ? s.extra_rules.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_rules.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
         <label className="block text-xs text-slate-400">Extra rules (how to behave, what never to say)<textarea className="input mt-1 min-h-[88px]" maxLength={2000} placeholder="e.g. Always mention the free trial when asked about price." value={s.extra_rules} onChange={(e) => patch({ extra_rules: e.target.value })} /></label>
+        <div className="flex flex-wrap gap-1.5">{KNOWLEDGE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_knowledge: (s.extra_knowledge ? s.extra_knowledge.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_knowledge.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
         <label className="block text-xs text-slate-400">Extra information (offers, hours, new features)<textarea className="input mt-1 min-h-[110px]" maxLength={4000} placeholder="e.g. Our office is open Monday to Saturday, 8am to 6pm." value={s.extra_knowledge} onChange={(e) => patch({ extra_knowledge: e.target.value })} /></label>
         <p className="text-[11px] text-slate-500">Prices, packages and contact details are read live from the platform, so you do not need to type those.</p>
       </Card>
@@ -89,9 +109,9 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
   useEffect(() => { void load(); const t = window.setInterval(() => void load(), 10000); return () => window.clearInterval(t); }, [load]);
   const shown = useMemo(() => chats.filter((c) => filter === 'all' || c.status === filter), [chats, filter]);
 
-  if (open) return <Thread supabase={supabase} chat={open} onBack={() => { setOpen(null); void load(); }} onChanged={load} />;
   return (
-    <div className="space-y-3">
+    <div className="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-4 lg:items-start">
+    <div className={`space-y-3 ${open ? 'hidden lg:block' : ''}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         {(['all', 'waiting', 'human', 'ai', 'closed'] as const).map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`px-3 h-8 rounded-full text-xs ${filter === f ? 'bg-field-600 text-paper font-medium' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{f === 'all' ? 'All' : STATUS[f].label}{f !== 'all' && chats.filter((c) => c.status === f).length ? ` · ${chats.filter((c) => c.status === f).length}` : ''}</button>
@@ -102,7 +122,7 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
       {!busy && shown.length === 0 && <Card className="py-8 text-center text-sm text-slate-400">No conversations here yet.</Card>}
       <div className="space-y-2">
         {shown.map((c) => (
-          <button key={c.id} onClick={() => setOpen(c)} className="w-full text-left card p-3 hover:bg-slate-800 flex items-center gap-3">
+          <button key={c.id} onClick={() => setOpen(c)} className={`w-full text-left card p-3 hover:bg-slate-800 flex items-center gap-3 ${open?.id === c.id ? 'ring-1 ring-field-600' : ''}`}>
             <span className="w-9 h-9 rounded-full bg-slate-700 grid place-items-center shrink-0"><UserRound className="w-4 h-4" aria-hidden="true" /></span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2"><span className="font-medium text-sm truncate">{c.visitor_name || 'Website visitor'}</span>{c.admin_unread && <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-label="New message" />}</span>
@@ -112,6 +132,10 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
           </button>
         ))}
       </div>
+    </div>
+    <div className={open ? '' : 'hidden lg:block'}>
+      {open ? <Thread key={open.id} supabase={supabase} chat={open} onBack={() => { setOpen(null); void load(); }} onChanged={load} /> : <Card className="py-16 text-center text-sm text-slate-400">Pick a conversation to read it and reply.</Card>}
+    </div>
     </div>
   );
 }
@@ -151,13 +175,13 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
   const closed = chat.status === 'closed';
   return (
     <div className="space-y-3">
-      <button onClick={onBack} className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-ink"><ChevronLeft className="w-4 h-4" />All conversations</button>
+      <button onClick={onBack} className="lg:hidden inline-flex items-center gap-1 text-sm text-slate-400 hover:text-ink"><ChevronLeft className="w-4 h-4" />All conversations</button>
       <Card className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0"><h3 className="font-display font-semibold">{chat.visitor_name || 'Website visitor'}</h3><p className="text-xs text-slate-400">{[chat.visitor_contact, chat.page, `started ${when(chat.created_at)}`].filter(Boolean).join(' · ')}</p></div>
           <span className={`text-[11px] rounded-full px-2 py-0.5 ${STATUS[chat.status].tone}`}>{STATUS[chat.status].label}</span>
         </div>
-        <div className="max-h-[420px] overflow-y-auto space-y-2 rounded-lg bg-paper p-3" aria-label="Conversation">
+        <div className="h-[52vh] lg:h-[58vh] overflow-y-auto space-y-2 rounded-lg bg-paper p-3" aria-label="Conversation">
           {msgs.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No messages yet.</p>}
           {msgs.map((m) => (
             <div key={m.id} className={`flex flex-col ${m.role === 'visitor' ? 'items-start' : 'items-end'}`}>
@@ -171,7 +195,7 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400"><span>Replying as</span><input className="input !w-40 py-1" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name shown to the visitor" /><span>(the visitor sees this name)</span></div>
             <form onSubmit={(e) => { e.preventDefault(); void reply(); }} className="flex items-end gap-2">
-              <textarea className="input flex-1 min-h-[44px]" rows={2} maxLength={2000} placeholder="Write a reply. The assistant stops answering this chat once you reply." value={text} onChange={(e) => setText(e.target.value)} />
+              <textarea className="input flex-1 min-h-[44px]" rows={2} maxLength={2000} placeholder="Write a reply. Enter sends, Shift+Enter adds a line. The assistant stops answering once you reply." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void reply(); } }} />
               <button type="submit" disabled={busy || !text.trim()} className="btn-primary h-11 inline-flex items-center gap-1.5"><Send className="w-4 h-4" />Send</button>
             </form>
             {err && <p className="text-xs text-rose-300" role="alert">{err}</p>}
