@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Bot, ChevronLeft, Clipboard, Hand, Loader2, MessageSquare, Power, RefreshCw, Send, StickyNote, Trash2, UserRound, Zap } from 'lucide-react';
+import { Bot, ChevronLeft, CheckCheck, Clipboard, Hand, Info, Loader2, MessageSquare, Power, RefreshCw, Send, StickyNote, Trash2, UserRound, X, Zap } from 'lucide-react';
 import { Card } from '../components/ui';
 import { chime, soundOn } from '../lib/badges';
 
 interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number }
-interface Chat { id: string; status: 'ai' | 'waiting' | 'human' | 'closed'; visitor_name: string | null; visitor_contact: string | null; page: string | null; created_at: string; last_message_at: string; admin_unread: boolean; handled_by: string | null; handoff_reason: 'asked_for_person' | 'ai_unsure' | 'visitor_button' | null; admin_note: string | null }
+interface Chat { id: string; status: 'ai' | 'waiting' | 'human' | 'closed'; visitor_name: string | null; visitor_contact: string | null; page: string | null; created_at: string; last_message_at: string; admin_unread: boolean; handled_by: string | null; handoff_reason: 'asked_for_person' | 'ai_unsure' | 'visitor_button' | null; admin_note: string | null; visitor_no: number | null; last_preview: string | null; last_role: 'visitor' | 'ai' | 'agent' | null }
 interface Msg { id: number; role: 'visitor' | 'ai' | 'agent'; body: string; agent_name: string | null; created_at: string }
 
 const STATUS: Record<Chat['status'], { label: string; tone: string }> = {
@@ -118,6 +118,14 @@ const TOPICS: [string, RegExp][] = [
 ];
 const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000)); if (m < 1) return 'just now'; if (m < 60) return `${m} min`; const h = Math.round(m / 60); if (h < 24) return `${h} h`; return `${Math.round(h / 24)} d`; };
 
+const label = (c: Pick<Chat, 'visitor_name' | 'visitor_no'>) => (c.visitor_name ? c.visitor_name : `Visitor ${c.visitor_no ?? ''}`.trim());
+const HUES = [152, 200, 262, 24, 330, 48, 180, 292];
+const hue = (n: number | null) => HUES[((n ?? 0) % HUES.length + HUES.length) % HUES.length];
+function Avatar({ chat, size = 'w-11 h-11' }: { chat: Pick<Chat, 'visitor_no' | 'visitor_name'>; size?: string }) {
+  return <span className={`${size} rounded-full grid place-items-center shrink-0 text-sm font-semibold text-white`} style={{ background: `hsl(${hue(chat.visitor_no)} 45% 38%)` }} aria-hidden="true">{chat.visitor_name ? chat.visitor_name.trim().charAt(0).toUpperCase() : `#${chat.visitor_no ?? ''}`}</span>;
+}
+const dayLabel = (iso: string) => { const d = new Date(iso); const t = new Date(); const y = new Date(Date.now() - 86400000); if (d.toDateString() === t.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' }); };
+
 function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (n: number) => void }) {
   const [filter, setFilter] = useState<'all' | Chat['status']>('all');
   const [chats, setChats] = useState<Chat[]>([]);
@@ -140,7 +148,7 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
     setChats(list); setBusy(false); onWaiting(waitingNow.length);
     setOpen((o) => (o ? list.find((c) => c.id === o.id) ?? o : o));
   }, [supabase, onWaiting]);
-  useEffect(() => { void load(); const t = window.setInterval(() => void load(), 8000); return () => window.clearInterval(t); }, [load]);
+  useEffect(() => { void load(); const t = window.setInterval(() => void load(), 6000); return () => window.clearInterval(t); }, [load]);
   useEffect(() => { void (async () => { const { data } = await supabase.from('site_ai_settings').select('enabled').eq('id', 1).maybeSingle(); if (data) setAiOn(!!data.enabled); })(); }, [supabase]);
 
   /** Switch the assistant off or on for the whole website (every chat). */
@@ -157,46 +165,50 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
   }
 
   const shown = useMemo(() => chats.filter((c) => filter === 'all' || c.status === filter), [chats, filter]);
-  const today = chats.filter((c) => new Date(c.created_at).toDateString() === new Date().toDateString()).length;
   const count = (st: Chat['status']) => chats.filter((c) => c.status === st).length;
-  const stats: [string, number, string][] = [['Waiting for you', count('waiting'), 'text-amber-300'], ['With our team', count('human'), 'text-sky-300'], ['Assistant only', count('ai'), 'text-emerald-300'], ['Started today', today, 'text-slate-200']];
+  const unread = chats.filter((c) => c.admin_unread).length;
+  const tabs: ['all' | Chat['status'], string, number][] = [['all', 'All', chats.length], ['waiting', 'Waiting', count('waiting')], ['human', 'With team', count('human')], ['ai', 'Assistant', count('ai')], ['closed', 'Done', count('closed')]];
 
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {stats.map(([label, n, tone]) => <div key={label} className="card p-3"><div className={`font-display text-2xl font-semibold ${tone}`}>{n}</div><div className="text-[11px] text-slate-400">{label}</div></div>)}
-      </div>
-      <Card className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0"><p className="text-sm font-medium">Assistant answers on the website: {aiOn === null ? '…' : aiOn ? 'On' : 'Off'}</p><p className="text-xs text-slate-400">Off stops it answering every visitor and shows them your resting message. A chat you take over stays with you either way.</p></div>
-        <button onClick={() => void toggleAi()} disabled={aiOn === null || toggling} className={aiOn ? 'btn-chip text-rose-300' : 'btn-primary'}><Power className="w-4 h-4" />{aiOn ? 'Switch the assistant off' : 'Switch the assistant on'}</button>
-      </Card>
-      <div className="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-4 lg:items-start">
-        <div className={`space-y-3 ${open ? 'hidden lg:block' : ''}`}>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['all', 'waiting', 'human', 'ai', 'closed'] as const).map((f) => (
-              <button key={f} onClick={() => setFilter(f)} className={`px-3 h-8 rounded-full text-xs ${filter === f ? 'bg-field-600 text-paper font-medium' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{f === 'all' ? 'All' : STATUS[f].label}{f !== 'all' && count(f) ? ` · ${count(f)}` : ''}</button>
-            ))}
-            <button onClick={() => void load()} aria-label="Refresh" className="ml-auto w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><RefreshCw className="w-4 h-4" /></button>
+    <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900/40 lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
+      {/* Chat list, like the WhatsApp home screen */}
+      <div className={`flex flex-col min-h-0 lg:border-r border-slate-800 ${open ? 'hidden lg:flex' : 'flex'}`}>
+        <div className="p-3 space-y-2 border-b border-slate-800">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display font-semibold">Chats{unread ? <span className="ml-2 text-xs rounded-full bg-emerald-500 text-white px-2 py-0.5">{unread} new</span> : null}</h3>
+            <div className="flex items-center gap-1">
+              <button onClick={() => void toggleAi()} disabled={aiOn === null || toggling} title={aiOn ? 'Stop the assistant answering on the website' : 'Let the assistant answer on the website'} className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium ${aiOn ? 'bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25' : 'bg-rose-500/15 text-rose-200 hover:bg-rose-500/25'}`}><Power className="w-3.5 h-3.5" />Assistant {aiOn === null ? '…' : aiOn ? 'on' : 'off'}</button>
+              <button onClick={() => void load()} aria-label="Refresh" className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><RefreshCw className="w-4 h-4" /></button>
+            </div>
           </div>
-          {busy && <Card className="py-8 text-center text-sm text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Loading…</Card>}
-          {failed && !busy && <Card className="py-6 text-center text-sm text-slate-400">Could not load the conversations. <button onClick={() => void load()} className="underline text-ink ml-1">Try again</button></Card>}
-          {!busy && !failed && shown.length === 0 && <Card className="py-8 text-center text-sm text-slate-400">No conversations here yet.</Card>}
-          <div className="space-y-2">
-            {shown.map((c) => (
-              <button key={c.id} onClick={() => setOpen(c)} className={`w-full text-left card p-3 hover:bg-slate-800 flex items-center gap-3 ${open?.id === c.id ? 'ring-1 ring-field-600' : ''}`}>
-                <span className="w-9 h-9 rounded-full bg-slate-700 grid place-items-center shrink-0"><UserRound className="w-4 h-4" aria-hidden="true" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2"><span className="font-medium text-sm truncate">{c.visitor_name || 'Website visitor'}</span>{c.admin_unread && <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" aria-label="New message" />}</span>
-                  <span className="block text-xs text-slate-400 truncate">{c.status === 'waiting' && c.handoff_reason ? REASON[c.handoff_reason] : [c.visitor_contact, c.page, c.handled_by && `with ${c.handled_by}`].filter(Boolean).join(' · ') || 'No contact left'}</span>
+          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            {tabs.map(([f, name, n]) => (
+              <button key={f} onClick={() => setFilter(f)} className={`shrink-0 px-3 h-8 rounded-full text-xs ${filter === f ? 'bg-emerald-600 text-white font-medium' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{name}{n ? ` ${n}` : ''}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto min-h-[300px] max-h-[70vh] lg:max-h-none">
+          {busy && <p className="py-8 text-center text-sm text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Loading…</p>}
+          {failed && !busy && <p className="py-6 text-center text-sm text-slate-400">Could not load the chats. <button onClick={() => void load()} className="underline text-ink ml-1">Try again</button></p>}
+          {!busy && !failed && shown.length === 0 && <p className="py-10 text-center text-sm text-slate-400 px-6">No chats here yet. When a visitor uses the website assistant they appear here as Visitor 1, Visitor 2 and so on.</p>}
+          {shown.map((c) => (
+            <button key={c.id} onClick={() => setOpen(c)} className={`w-full text-left px-3 py-2.5 flex items-center gap-3 border-b border-slate-800/70 hover:bg-slate-800/60 ${open?.id === c.id ? 'bg-slate-800' : ''}`}>
+              <Avatar chat={c} />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2"><span className={`text-sm truncate ${c.admin_unread ? 'font-semibold' : 'font-medium'}`}>{label(c)}</span><span className={`text-[11px] shrink-0 ${c.admin_unread ? 'text-emerald-400' : 'text-slate-500'}`}>{when(c.last_message_at)}</span></span>
+                <span className="flex items-center justify-between gap-2 mt-0.5">
+                  <span className="text-xs text-slate-400 truncate">{c.last_role === 'agent' && <CheckCheck className="w-3.5 h-3.5 inline mr-1 text-sky-400" aria-hidden="true" />}{c.last_role === 'ai' ? 'Assistant: ' : ''}{c.last_preview || 'No messages yet'}</span>
+                  {c.admin_unread ? <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-white text-[10px] font-semibold grid place-items-center shrink-0" aria-label="Unread">●</span> : null}
                 </span>
-                <span className="flex flex-col items-end gap-1 shrink-0"><span className={`text-[11px] rounded-full px-2 py-0.5 ${STATUS[c.status].tone}`}>{STATUS[c.status].label}</span><span className="text-[11px] text-slate-500">{c.status === 'waiting' ? `waiting ${ago(c.last_message_at)}` : when(c.last_message_at)}</span></span>
-              </button>
-            ))}
-          </div>
+                {c.status !== 'ai' && <span className={`inline-block mt-1 text-[10px] rounded-full px-2 py-0.5 ${STATUS[c.status].tone}`}>{c.status === 'waiting' ? `Waiting ${ago(c.last_message_at)}${c.handoff_reason ? ` · ${REASON[c.handoff_reason]}` : ''}` : STATUS[c.status].label}</span>}
+              </span>
+            </button>
+          ))}
         </div>
-        <div className={open ? '' : 'hidden lg:block'}>
-          {open ? <Thread key={open.id} supabase={supabase} chat={open} onBack={() => { setOpen(null); void load(); }} onChanged={load} /> : <Card className="py-16 text-center text-sm text-slate-400">Pick a conversation to read it and reply.</Card>}
-        </div>
+      </div>
+      {/* The open chat */}
+      <div className={`min-h-0 ${open ? 'flex flex-col' : 'hidden lg:flex lg:items-center lg:justify-center'}`}>
+        {open ? <Thread key={open.id} supabase={supabase} chat={open} onBack={() => { setOpen(null); void load(); }} onChanged={load} /> : <div className="text-center text-sm text-slate-400 px-8"><MessageSquare className="w-10 h-10 mx-auto mb-3 text-slate-600" aria-hidden="true" />Pick a chat to read it and reply.</div>}
       </div>
     </div>
   );
@@ -225,6 +237,8 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
   const [note, setNote] = useState(chat.admin_note ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [info, setInfo] = useState(false);
+  const [quick, setQuick] = useState(false);
   const [name, setName] = useState(() => { try { return localStorage.getItem('shopos.admin.agentname') ?? ''; } catch { return ''; } });
   const end = useRef<HTMLDivElement>(null);
 
@@ -237,7 +251,7 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
     const { data } = await supabase.from('site_chat_messages').select('id,role,body,agent_name,created_at').eq('chat_id', chat.id).order('id').limit(300);
     setMsgs((data ?? []) as Msg[]);
   }, [supabase, chat.id]);
-  useEffect(() => { void load(); void supabase.rpc('admin_site_chat_read', { p_chat: chat.id }); const t = window.setInterval(() => void load(), 5000); return () => window.clearInterval(t); }, [load, supabase, chat.id]);
+  useEffect(() => { void load(); void supabase.rpc('admin_site_chat_read', { p_chat: chat.id }); const t = window.setInterval(() => void load(), 4000); return () => window.clearInterval(t); }, [load, supabase, chat.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
 
   async function reply(override?: string) {
@@ -247,56 +261,54 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
     const { error } = await supabase.rpc('admin_site_chat_reply', { p_chat: chat.id, p_text: t, p_agent_name: name });
     setBusy(false);
     if (error) { setErr(/closed/i.test(error.message) ? 'This chat is closed.' : 'Could not send. Try again.'); return; }
-    setText(''); await load(); await onChanged();
+    setText(''); setQuick(false); await load(); await onChanged();
   }
-  async function setStatus(s: 'ai' | 'human' | 'closed') { setBusy(true); await supabase.rpc('admin_site_chat_status', { p_chat: chat.id, p_status: s }); setBusy(false); await onChanged(); }
-  async function del() { if (!window.confirm('Delete this whole conversation? This cannot be undone.')) return; await supabase.rpc('admin_site_chat_delete', { p_chat: chat.id }); await onChanged(); onBack(); }
+  async function setStatus(st: 'ai' | 'human' | 'closed') { setBusy(true); await supabase.rpc('admin_site_chat_status', { p_chat: chat.id, p_status: st }); setBusy(false); await onChanged(); }
+  async function del() { if (!window.confirm('Delete this whole chat? This cannot be undone.')) return; await supabase.rpc('admin_site_chat_delete', { p_chat: chat.id }); await onChanged(); onBack(); }
   async function saveNote() { await supabase.rpc('admin_site_chat_note', { p_chat: chat.id, p_note: note }); setNoteSaved(true); window.setTimeout(() => setNoteSaved(false), 2000); }
   async function copyAll() {
-    const lines = msgs.map((m) => `[${new Date(m.created_at).toLocaleString('en-KE')}] ${m.role === 'visitor' ? 'Visitor' : m.role === 'ai' ? 'Assistant' : m.agent_name || 'Team'}: ${m.body}`).join('\n');
+    const lines = msgs.map((m) => `[${new Date(m.created_at).toLocaleString('en-KE')}] ${m.role === 'visitor' ? label(chat) : m.role === 'ai' ? 'Assistant' : m.agent_name || 'Team'}: ${m.body}`).join('\n');
     try { await navigator.clipboard.writeText(lines); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ }
   }
 
   const closed = chat.status === 'closed';
+  const aiAnswering = chat.status === 'ai';
   const sum = useMemo(() => summarise(chat, msgs), [chat, msgs]);
+  const subtitle = closed ? 'Done' : chat.status === 'waiting' ? `Waiting for you${chat.handoff_reason ? ` · ${REASON[chat.handoff_reason]}` : ''}` : chat.status === 'human' ? `With ${chat.handled_by || 'our team'}` : 'The assistant is answering';
   return (
-    <div className="space-y-3">
-      <button onClick={onBack} className="lg:hidden inline-flex items-center gap-1 text-sm text-slate-400 hover:text-ink"><ChevronLeft className="w-4 h-4" />All conversations</button>
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="font-display font-semibold">{chat.visitor_name || 'Website visitor'}</h3>
-            <p className="text-xs text-slate-400">{[chat.visitor_contact, chat.page, `started ${when(chat.created_at)}`].filter(Boolean).join(' · ')}</p>
-            {chat.handoff_reason && chat.status !== 'ai' && <p className="text-xs text-amber-200 mt-1">Why it came to you: {REASON[chat.handoff_reason]}</p>}
-          </div>
-          <span className={`text-[11px] rounded-full px-2 py-0.5 ${STATUS[chat.status].tone}`}>{STATUS[chat.status].label}</span>
-        </div>
+    <div className="flex flex-col h-[78vh] lg:h-full min-h-0">
+      {/* Top bar */}
+      <div className="flex items-center gap-2 px-3 py-2 bg-slate-800/80 border-b border-slate-800">
+        <button onClick={onBack} className="lg:hidden w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-700" aria-label="Back to chats"><ChevronLeft className="w-5 h-5" /></button>
+        <Avatar chat={chat} size="w-9 h-9" />
+        <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{label(chat)}</p><p className={`text-[11px] truncate ${chat.status === 'waiting' ? 'text-amber-300' : 'text-slate-400'}`}>{subtitle}</p></div>
+        {!closed && (
+          <button onClick={() => void setStatus(aiAnswering ? 'human' : 'ai')} disabled={busy} role="switch" aria-checked={aiAnswering} title={aiAnswering ? 'Stop the assistant and answer yourself' : 'Let the assistant answer this chat again'} className="inline-flex items-center gap-2 h-8 pl-2 pr-1.5 rounded-full bg-slate-900/60 text-xs">
+            <Bot className="w-3.5 h-3.5" aria-hidden="true" />AI {aiAnswering ? 'on' : 'off'}
+            <span className={`w-9 h-5 rounded-full relative transition-colors ${aiAnswering ? 'bg-emerald-500' : 'bg-slate-600'}`}><span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${aiAnswering ? 'left-[18px]' : 'left-0.5'}`} /></span>
+          </button>
+        )}
+        {!closed && <button onClick={() => void setStatus('closed')} disabled={busy} className="h-8 px-3 rounded-full bg-slate-900/60 text-xs hover:bg-slate-700">Close</button>}
+        {closed && <button onClick={() => void setStatus('ai')} disabled={busy} className="h-8 px-3 rounded-full bg-slate-900/60 text-xs hover:bg-slate-700">Reopen</button>}
+        <button onClick={() => setInfo((v) => !v)} aria-label="Chat details" aria-pressed={info} className={`w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-700 ${info ? 'bg-slate-700' : ''}`}><Info className="w-4 h-4" /></button>
+      </div>
 
-        <div className="rounded-lg border border-slate-700 bg-slate-900/40 p-3 space-y-2" aria-label="Summary">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</p>
-          <div className="flex flex-wrap gap-1.5 text-[11px]">
-            <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.visitor} from visitor</span>
-            <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.ai} from assistant</span>
-            <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.team} from team</span>
-            {sum.mins > 0 && <span className="rounded-full bg-slate-800 px-2 py-0.5">over {sum.mins} min</span>}
-            {sum.unanswered && <span className="rounded-full bg-amber-500/20 text-amber-200 px-2 py-0.5">Needs your reply</span>}
-            {sum.upset && <span className="rounded-full bg-rose-500/20 text-rose-200 px-2 py-0.5">Visitor may be upset</span>}
-          </div>
-          {sum.topics.length > 0 && <p className="text-xs text-slate-300"><span className="text-slate-500">About: </span>{sum.topics.join(', ')}</p>}
-          {sum.first && <p className="text-xs text-slate-300"><span className="text-slate-500">First question: </span>{sum.first.slice(0, 140)}</p>}
-          {sum.last && sum.last.body !== sum.first && <p className="text-xs text-slate-300"><span className="text-slate-500">Latest: </span>{sum.last.body.slice(0, 140)}</p>}
-        </div>
-
-        <div className="h-[48vh] lg:h-[52vh] overflow-y-auto space-y-3 rounded-lg bg-paper p-3" aria-label="Conversation">
-          {msgs.length === 0 && <p className="text-sm text-slate-500 text-center py-6">No messages yet.</p>}
-          {msgs.map((m) => {
+      <div className="flex-1 min-h-0 relative">
+        {/* Messages, like a WhatsApp chat */}
+        <div className="absolute inset-0 overflow-y-auto px-3 py-3 space-y-1.5" style={{ backgroundColor: '#0b141a', backgroundImage: 'radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px)', backgroundSize: '18px 18px' }} aria-label="Conversation">
+          {msgs.length === 0 && <p className="text-sm text-slate-400 text-center py-10">No messages yet.</p>}
+          {msgs.map((m, i) => {
             const mine = m.role !== 'visitor';
+            const newDay = i === 0 || new Date(m.created_at).toDateString() !== new Date(msgs[i - 1].created_at).toDateString();
             return (
-              <div key={m.id} className={`flex gap-2 ${mine ? 'flex-row-reverse' : ''}`}>
-                <span className={`w-7 h-7 rounded-full grid place-items-center shrink-0 ${m.role === 'visitor' ? 'bg-slate-700' : m.role === 'ai' ? 'bg-emerald-600/30 text-emerald-200' : 'bg-field-600 text-paper'}`} aria-hidden="true">{m.role === 'visitor' ? <UserRound className="w-3.5 h-3.5" /> : m.role === 'ai' ? <Bot className="w-3.5 h-3.5" /> : <Hand className="w-3.5 h-3.5" />}</span>
-                <div className={`flex flex-col max-w-[82%] ${mine ? 'items-end' : 'items-start'}`}>
-                  <span className="text-[10px] text-slate-500 mb-0.5 px-1">{m.role === 'visitor' ? 'Visitor asked' : m.role === 'ai' ? 'Assistant replied' : `${m.agent_name || 'Team'} replied`} · {when(m.created_at)}</span>
-                  <div className={`rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words ${m.role === 'visitor' ? 'bg-slate-700 rounded-tl-sm' : m.role === 'ai' ? 'bg-slate-800 border border-slate-700 rounded-tr-sm' : 'bg-field-600 text-paper rounded-tr-sm'}`}>{m.body}</div>
+              <div key={m.id}>
+                {newDay && <div className="flex justify-center my-2"><span className="text-[11px] rounded-lg bg-slate-800/90 text-slate-300 px-3 py-1">{dayLabel(m.created_at)}</span></div>}
+                <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[84%] rounded-xl px-3 py-1.5 text-sm shadow-sm ${m.role === 'visitor' ? 'bg-[#202c33] text-slate-100 rounded-tl-sm' : m.role === 'ai' ? 'bg-[#1f3d3a] text-slate-100 rounded-tr-sm' : 'bg-[#005c4b] text-white rounded-tr-sm'}`}>
+                    {m.role !== 'visitor' && <p className={`text-[11px] font-semibold mb-0.5 ${m.role === 'ai' ? 'text-teal-300' : 'text-emerald-200'}`}>{m.role === 'ai' ? 'Assistant' : m.agent_name || 'Team'}</p>}
+                    <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                    <p className="text-[10px] text-slate-300/60 text-right mt-0.5">{when(m.created_at)}{m.role === 'agent' && <CheckCheck className="w-3 h-3 inline ml-1 text-sky-300" aria-hidden="true" />}</p>
+                  </div>
                 </div>
               </div>
             );
@@ -304,50 +316,56 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
           <div ref={end} />
         </div>
 
-        {!closed && chat.status !== 'human' && (
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-amber-100">{chat.status === 'waiting' ? 'The assistant has stopped answering this chat. It is waiting for you.' : 'The assistant is answering this chat.'}</p>
-            <button onClick={() => void setStatus('human')} disabled={busy} className="btn-primary inline-flex items-center gap-1.5"><Hand className="w-4 h-4" />{chat.status === 'waiting' ? 'Take over' : 'Take over and stop the assistant'}</button>
-          </div>
-        )}
-        {!closed && chat.status === 'human' && (
-          <div className="rounded-lg bg-sky-500/10 border border-sky-500/30 p-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-sky-100">You have this chat. The assistant will stay quiet until you hand it back.</p>
-            <button onClick={() => void setStatus('ai')} disabled={busy} className="btn-chip"><Bot className="w-4 h-4" />Hand back to the assistant</button>
-          </div>
-        )}
-
-        {!closed && (
-          <div className="space-y-2">
-            <div className="flex flex-wrap gap-1.5" aria-label="Quick replies">
-              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><Zap className="w-3 h-3" />Quick replies</span>
-              {QUICK_REPLIES.map((q) => <button key={q} type="button" onClick={() => setText(q)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 text-left max-w-[260px] truncate" title={q}>{q}</button>)}
+        {/* Details drawer */}
+        {info && (
+          <div className="absolute inset-y-0 right-0 w-full sm:w-[340px] bg-slate-900 border-l border-slate-800 overflow-y-auto p-4 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between"><p className="font-medium text-sm">Chat details</p><button onClick={() => setInfo(false)} aria-label="Close details" className="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><X className="w-4 h-4" /></button></div>
+            <div className="text-center space-y-1"><div className="flex justify-center"><Avatar chat={chat} size="w-16 h-16" /></div><p className="font-medium">{label(chat)}</p><p className="text-xs text-slate-400">{[chat.visitor_contact, chat.page, `started ${when(chat.created_at)}`].filter(Boolean).join(' · ')}</p></div>
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Summary</p>
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.visitor} from visitor</span>
+                <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.ai} from assistant</span>
+                <span className="rounded-full bg-slate-800 px-2 py-0.5">{sum.team} from team</span>
+                {sum.mins > 0 && <span className="rounded-full bg-slate-800 px-2 py-0.5">over {sum.mins} min</span>}
+                {sum.unanswered && <span className="rounded-full bg-amber-500/20 text-amber-200 px-2 py-0.5">Needs your reply</span>}
+                {sum.upset && <span className="rounded-full bg-rose-500/20 text-rose-200 px-2 py-0.5">May be upset</span>}
+              </div>
+              {chat.handoff_reason && chat.status !== 'ai' && <p className="text-xs text-amber-200">Why it came to you: {REASON[chat.handoff_reason]}</p>}
+              {sum.topics.length > 0 && <p className="text-xs text-slate-300"><span className="text-slate-500">About: </span>{sum.topics.join(', ')}</p>}
+              {sum.first && <p className="text-xs text-slate-300"><span className="text-slate-500">First question: </span>{sum.first.slice(0, 140)}</p>}
+              {sum.last && sum.last.body !== sum.first && <p className="text-xs text-slate-300"><span className="text-slate-500">Latest: </span>{sum.last.body.slice(0, 140)}</p>}
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400"><span>Replying as</span><input className="input !w-40 py-1" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} aria-label="Your name shown to the visitor" /><span>(the visitor sees this name)</span></div>
-            <form onSubmit={(e) => { e.preventDefault(); void reply(); }} className="flex items-end gap-2">
-              <textarea className="input flex-1 min-h-[44px]" rows={2} maxLength={2000} placeholder="Write a reply. Enter sends, Shift+Enter adds a line. The assistant stops answering once you reply." value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void reply(); } }} />
-              <button type="submit" disabled={busy || !text.trim()} className="btn-primary h-11 inline-flex items-center gap-1.5"><Send className="w-4 h-4" />Send</button>
-            </form>
-            {err && <p className="text-xs text-rose-300" role="alert">{err}</p>}
+            <div className="space-y-1.5">
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-400"><StickyNote className="w-3.5 h-3.5" />Private note (only your team sees this)</label>
+              <textarea className="input w-full min-h-[70px]" rows={3} maxLength={1000} placeholder="e.g. Called back on 0712…, will register tomorrow." value={note} onChange={(e) => { setNote(e.target.value); setNoteSaved(false); }} />
+              <button type="button" onClick={() => void saveNote()} className="btn-chip">{noteSaved ? 'Saved' : 'Save note'}</button>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-slate-800 pt-3">
+              <button onClick={() => void copyAll()} className="btn-chip"><Clipboard className="w-4 h-4" />{copied ? 'Copied' : 'Copy the chat'}</button>
+              <button onClick={() => void del()} className="btn-chip text-rose-300"><Trash2 className="w-4 h-4" />Delete</button>
+            </div>
           </div>
         )}
+      </div>
 
-        <div className="space-y-1.5">
-          <label className="inline-flex items-center gap-1.5 text-xs text-slate-400"><StickyNote className="w-3.5 h-3.5" />Private note (only your team sees this)</label>
-          <div className="flex items-start gap-2">
-            <textarea className="input flex-1 min-h-[44px]" rows={2} maxLength={1000} placeholder="e.g. Called back on 0712…, will register tomorrow." value={note} onChange={(e) => { setNote(e.target.value); setNoteSaved(false); }} />
-            <button type="button" onClick={() => void saveNote()} className="btn-chip">{noteSaved ? 'Saved' : 'Save note'}</button>
-          </div>
+      {/* Composer */}
+      {!closed ? (
+        <div className="bg-slate-800/80 border-t border-slate-800 px-3 py-2 space-y-1.5">
+          {chat.status === 'waiting' && <p className="text-[11px] text-amber-200">The assistant has stopped. This visitor is waiting for you.</p>}
+          {quick && (
+            <div className="flex flex-wrap gap-1.5" aria-label="Quick replies">
+              {QUICK_REPLIES.map((q) => <button key={q} type="button" onClick={() => { setText(q); setQuick(false); }} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-700 text-slate-200 hover:bg-slate-600 text-left max-w-[300px] truncate" title={q}>{q}</button>)}
+            </div>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); void reply(); }} className="flex items-end gap-2">
+            <button type="button" onClick={() => setQuick((v) => !v)} aria-label="Quick replies" aria-pressed={quick} className={`w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 hover:bg-slate-700 ${quick ? 'bg-slate-700' : ''}`}><Zap className="w-5 h-5" /></button>
+            <textarea className="flex-1 rounded-2xl bg-slate-900 border border-slate-700 px-4 py-2.5 text-sm min-h-[42px] max-h-32 resize-none focus:outline-none focus:border-emerald-500" rows={1} maxLength={2000} placeholder={`Reply as ${name || 'the team'}…`} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void reply(); } }} aria-label="Write a reply" />
+            <button type="submit" disabled={busy || !text.trim()} aria-label="Send" className="w-10 h-10 rounded-full bg-emerald-600 text-white inline-flex items-center justify-center shrink-0 disabled:opacity-40 hover:bg-emerald-500"><Send className="w-5 h-5" /></button>
+          </form>
+          {err && <p className="text-xs text-rose-300" role="alert">{err}</p>}
         </div>
-
-        <div className="flex flex-wrap gap-2 border-t border-slate-800 pt-3">
-          {chat.status === 'ai' && !closed && <button onClick={() => void setStatus('human')} disabled={busy} className="btn-chip"><Hand className="w-4 h-4" />Take over</button>}
-          {!closed && <button onClick={() => void setStatus('closed')} disabled={busy} className="btn-chip">Mark as done</button>}
-          {closed && <button onClick={() => void setStatus('ai')} disabled={busy} className="btn-chip"><Bot className="w-4 h-4" />Reopen with the assistant</button>}
-          <button onClick={() => void copyAll()} className="btn-chip"><Clipboard className="w-4 h-4" />{copied ? 'Copied' : 'Copy the chat'}</button>
-          <button onClick={() => void del()} className="btn-chip text-rose-300"><Trash2 className="w-4 h-4" />Delete</button>
-        </div>
-      </Card>
+      ) : <div className="bg-slate-800/80 border-t border-slate-800 px-3 py-3 text-center text-xs text-slate-400">This chat is done. Tap Reopen to write again.</div>}
     </div>
   );
 }
