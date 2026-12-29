@@ -6,7 +6,7 @@ import { BadgeDot, badgeFor, groupCount, setSoundOn, soundOn, chime, type Badges
 import { DownloadApp } from './DownloadApp';
 import { useBackClose } from '../lib/backStack';
 
-export type Tab = 'aicontrol' | 'calendar' | 'about' | 'changelog' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
+export type Tab = 'aic_chats' | 'aic_settings' | 'calendar' | 'about' | 'changelog' | 'fonts' | 'inbox' | 'inboxpast' | 'bizprofile' | 'promote' | 'lastseen' | 'inactive' | 'notifications' | 'dashboard' | 'requests' | 'businesses' | 'create' | 'branches' | 'features' | 'audit' | 'support' | 'settings' | 'permissions' | 'reviews' | 'releases' | 'bookings' | 'apps' | 'analytics' | 'installers' | 'monitor' | 'database' | 'softdelete' | 'packages' | 'businesstypes' | 'mpesa' | 'assistant' | 'golive' | 'gl_env' | 'gl_builds' | 'gl_release' | 'gl_versions' | 'gl_history' | 'gl_apps' | 'gl_safety' | 'gl_preview' | 'gl_links' | 'gl_activity' | 'gl_analytics' | 'website' | 'live' | 'statusup' | 'statuslog' | 'statuspage' | 'credits' | 'api_apps' | 'api_keys' | 'api_settings' | 'api_commands' | 'api_status' | 'wa_access' | 'msg_overview' | 'msg_activity' | 'msg_shops' | 'msg_settings';
 
 export const TABS: [Tab, string, any][] = [
   ['dashboard', 'Dashboard', LayoutDashboard],
@@ -60,7 +60,8 @@ export const TABS: [Tab, string, any][] = [
   ['gl_analytics', 'Release analytics', BarChart3],
   ['live', 'Live terminal', Radio],
   ['monitor', 'Monitor', Terminal],
-  ['aicontrol', 'AI control', Bot],
+  ['aic_chats', 'Conversations', MessageSquareText],
+  ['aic_settings', 'Settings', Settings],
   ['calendar', 'Activity calendar', CalendarDays],
   ['audit', 'Audit Logs', ScrollText],
   ['support', 'Support', LifeBuoy],
@@ -83,6 +84,7 @@ interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
   { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
+  { id: 'aic', label: 'AI control', icon: Bot, tabs: ['aic_chats', 'aic_settings'] },
   { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_commands', 'api_settings'] },
   { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages', { id: 'messaging', label: 'Messaging', icon: MessageSquareText, tabs: ['msg_overview', 'msg_activity', 'msg_shops', 'credits', 'wa_access', 'msg_settings'] }] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },
@@ -92,7 +94,7 @@ const GROUPS: Group[] = [
   { id: 'release', label: 'Go live', icon: Rocket, tabs: ['golive', 'gl_release', 'gl_versions', 'gl_history', 'gl_safety', 'gl_activity', 'gl_analytics'] },
   { id: 'builds', label: 'Builds & apps', icon: Hammer, tabs: ['gl_builds', 'changelog', 'gl_apps', 'apps'] },
   { id: 'envs', label: 'Environments & previews', icon: Layers, tabs: ['gl_env', 'gl_preview', 'gl_links'] },
-  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'aicontrol', 'calendar', 'audit', 'settings', 'fonts'] },
+  { id: 'system', label: 'Platform & system', icon: Cpu, tabs: ['permissions', 'database', 'assistant', 'calendar', 'audit', 'settings', 'fonts'] },
   { id: 'about', label: 'About', icon: Info, tabs: ['about'] },
 ];
 /** The id of the menu section a page belongs to, used by the phone bottom bar to light the right tab. */

@@ -16,24 +16,14 @@ const STATUS: Record<Chat['status'], { label: string; tone: string }> = {
 const when = (iso: string) => { const d = new Date(iso); const today = new Date().toDateString() === d.toDateString(); return today ? d.toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }); };
 
 /** Controls for the website assistant: switch it on or off, change what it says, take a chat over from it, and reply as a person. */
-export default function AiControl({ supabase }: { supabase: SupabaseClient }) {
-  const [sub, setSub] = useState<'chats' | 'settings'>('chats');
-  const [waiting, setWaiting] = useState(0);
+export default function AiControl({ supabase, view }: { supabase: SupabaseClient; view: 'chats' | 'settings' }) {
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <h2 className="font-display text-lg font-semibold">AI control</h2>
+        <h2 className="font-display text-lg font-semibold">{view === 'chats' ? 'Conversations' : 'Assistant settings'}</h2>
         <p className="text-xs text-slate-400">The assistant on the ShopOS website. It only answers about ShopOS and can never see a shop or an account.</p>
       </div>
-      <div className="flex gap-1.5" role="tablist" aria-label="AI control">
-        {([['chats', 'Conversations', MessageSquare], ['settings', 'Settings', Bot]] as const).map(([id, name, Icon]) => (
-          <button key={id} role="tab" aria-selected={sub === id} onClick={() => setSub(id)} className={`inline-flex items-center gap-2 px-3.5 h-10 rounded-lg text-sm ${sub === id ? 'bg-field-600 text-paper font-medium' : 'text-slate-400 hover:text-ink hover:bg-slate-800'}`}>
-            <Icon className="w-4 h-4" aria-hidden="true" />{name}
-            {id === 'chats' && waiting > 0 && <span className="min-w-5 h-5 px-1.5 rounded-full bg-amber-500 text-slate-900 text-[11px] font-semibold grid place-items-center">{waiting}</span>}
-          </button>
-        ))}
-      </div>
-      {sub === 'chats' ? <Chats supabase={supabase} onWaiting={setWaiting} /> : <SettingsForm supabase={supabase} />}
+      {view === 'chats' ? <Chats supabase={supabase} onWaiting={() => undefined} /> : <SettingsForm supabase={supabase} />}
     </div>
   );
 }
@@ -46,7 +36,10 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
   const [s, setS] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  useEffect(() => { void (async () => { const { data } = await supabase.from('site_ai_settings').select('*').eq('id', 1).maybeSingle(); if (data) setS(data as Settings); })(); }, [supabase]);
+  const [failed, setFailed] = useState(false);
+  const fetchIt = useCallback(async () => { setFailed(false); const { data, error } = await supabase.from('site_ai_settings').select('*').eq('id', 1).maybeSingle(); if (error || !data) setFailed(true); else setS(data as Settings); }, [supabase]);
+  useEffect(() => { void fetchIt(); }, [fetchIt]);
+  if (failed) return <Card className="py-8 text-center text-sm text-slate-400">Could not load the settings. <button onClick={() => void fetchIt()} className="underline text-ink ml-1">Try again</button></Card>;
   if (!s) return <Card className="py-8 text-center text-sm text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Loading…</Card>;
   const patch = (p: Partial<Settings>) => { setS({ ...s, ...p }); setMsg(null); };
   async function save() {

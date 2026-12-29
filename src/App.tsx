@@ -182,7 +182,7 @@ const TAB_LABELS: Record<Tab, string> = {
   about: 'About',
   changelog: 'Go live: Change log',
   calendar: 'Activity calendar',
-  aicontrol: 'AI control',
+  aic_chats: 'AI control: Conversations', aic_settings: 'AI control: Settings',
   credits: 'Messaging: Credit requests', msg_overview: 'Messaging: Overview', msg_activity: 'Messaging: Activity', msg_shops: 'Messaging: Shops & limits', msg_settings: 'Messaging: Settings', api_commands: 'API: Commands', api_status: 'API: Live status', api_apps: 'API: Applications', api_keys: 'API: Keys & usage', api_settings: 'API: Settings', wa_access: 'WhatsApp access', fonts: 'Font preview', mpesa: 'Payments', assistant: 'Assistant', gl_env: 'Go live: Environments',  golive: 'Go live: Overview', gl_builds: 'Go live: Live builds', gl_release: 'Go live: Release', gl_versions: 'Go live: Versions', gl_history: 'Go live: History', gl_apps: 'Go live: Apps', gl_safety: 'Go live: Data safety', gl_preview: 'Preview: sites, sign-up screens, emails', gl_links: 'Go live: Links', gl_activity: 'Go live: Activity log', gl_analytics: 'Go live: Release analytics', website: 'Website', live: 'Live terminal', notifications: 'Notifications',
   statusup: 'Status: Uptime', statuslog: 'Status: Downtime log', statuspage: 'Status: Public page', inactive: 'Last seen & inactive', lastseen: 'Last seen & inactive', promote: 'Promote (adverts)', inbox: 'New notifications', inboxpast: 'Past notifications', bizprofile: 'Business profile', dashboard: 'Dashboard', requests: 'Owner Requests', businesses: 'Businesses', create: 'New Business',
   bookings: 'Bookings', branches: 'Branches', features: 'Feature Requests', reviews: 'Reviews', permissions: 'Role Defaults', releases: 'App Updates', apps: 'Apps & Updates', analytics: 'Analytics', installers: 'Installers', monitor: 'Monitor', database: 'Database', packages: 'Packages', businesstypes: 'Business Types', softdelete: 'Soft Delete', audit: 'Audit Logs', support: 'Support', settings: 'Platform Settings',
@@ -305,7 +305,8 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             {tab === 'api_keys' && <ApiKeys supabase={supabase} />}
             {tab === 'changelog' && <ChangeLog supabase={supabase} />}
             {tab === 'calendar' && <ActivityCalendar supabase={supabase} />}
-            {tab === 'aicontrol' && <AiControl supabase={supabase} />}
+            {tab === 'aic_chats' && <AiControl supabase={supabase} view="chats" />}
+            {tab === 'aic_settings' && <AiControl supabase={supabase} view="settings" />}
             {tab === 'api_commands' && <ApiCommands supabase={supabase} />}
             {tab === 'api_status' && <ApiLiveStatus supabase={supabase} />}
             {tab === 'api_settings' && <ApiSettings supabase={supabase} />}
