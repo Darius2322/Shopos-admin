@@ -4,7 +4,7 @@ import { Bot, ChevronLeft, CheckCheck, Check, Clipboard, Hand, Headset, Info, Lo
 import { Card } from '../components/ui';
 import { chime, soundOn, toast } from '../lib/badges';
 
-interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number }
+interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number; faqs?: { q: string; a: string }[] }
 interface Chat { id: string; status: 'ai' | 'waiting' | 'human' | 'closed'; visitor_name: string | null; visitor_contact: string | null; page: string | null; created_at: string; last_message_at: string; admin_unread: boolean; handled_by: string | null; handoff_reason: 'asked_for_person' | 'ai_unsure' | 'visitor_button' | null; admin_note: string | null; visitor_no: number | null; last_preview: string | null; last_role: 'visitor' | 'ai' | 'agent' | null }
 interface Msg { id: number; role: 'visitor' | 'ai' | 'agent'; body: string; agent_name: string | null; created_at: string }
 
@@ -119,11 +119,56 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
         <label className="block text-xs text-slate-400">Extra information (offers, hours, new features)<textarea className="input mt-1 min-h-[110px]" maxLength={4000} placeholder="e.g. Our office is open Monday to Saturday, 8am to 6pm." value={s.extra_knowledge} onChange={(e) => patch({ extra_knowledge: e.target.value })} /></label>
         <p className="text-[11px] text-slate-500">Prices, packages and contact details are read live from the platform, so you do not need to type those.</p>
       </Card>
+      <FaqCard supabase={supabase} initial={s.faqs ?? []} />
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <label className="text-xs text-slate-400">Keep saved chats for <input type="number" min={7} max={365} className="input inline-block w-20 mx-1 py-1" value={s.keep_days} onChange={(e) => patch({ keep_days: Number(e.target.value) || 90 })} /> days, then delete them</label>
         <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save settings'}</button></div>
       </Card>
     </div>
+  );
+}
+
+const FAQ_IDEAS = ['What is your phone number?', 'Where is your office?', 'How do I pay for a package?', 'Do you offer training?', 'How long does approval take?', 'Can I try it for free?'];
+
+/** Questions people often ask, with the exact answer to give. A close match is answered word for word, without the AI. */
+function FaqCard({ supabase, initial }: { supabase: SupabaseClient; initial: { q: string; a: string }[] }) {
+  const [rows, setRows] = useState<{ q: string; a: string }[]>(initial);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const set = (i: number, k: 'q' | 'a', v: string) => { setRows((r) => r.map((x, n) => (n === i ? { ...x, [k]: v } : x))); setMsg(null); };
+  const add = (q = '') => { setRows((r) => (r.length >= 60 ? r : [...r, { q, a: '' }])); setMsg(null); };
+  async function save() {
+    setBusy(true); setMsg(null);
+    const clean = rows.map((r) => ({ q: r.q.trim(), a: r.a.trim() })).filter((r) => r.q && r.a);
+    const { error } = await supabase.rpc('admin_ai_site_faqs_set', { p_faqs: clean });
+    setBusy(false);
+    if (error) { setMsg({ ok: false, text: 'Could not save. Check your connection and try again.' }); return; }
+    setRows(clean); setMsg({ ok: true, text: `Saved ${clean.length} ready answer${clean.length === 1 ? '' : 's'}. They are used within a minute.` });
+  }
+  return (
+    <Card className="space-y-3">
+      <div>
+        <p className="font-medium text-sm">Ready answers</p>
+        <p className="text-xs text-slate-400">Write a question people often ask and the exact answer to give. When a visitor asks the same thing, the assistant replies with your answer word for word. Good for phone numbers, locations, prices you want to word yourself.</p>
+      </div>
+      {rows.length === 0 && <p className="text-xs text-slate-500">No ready answers yet. Add one, or tap an idea below.</p>}
+      <div className="space-y-3">
+        {rows.map((r, i) => (
+          <div key={i} className="rounded-xl border border-slate-800 bg-slate-900/40 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Question {i + 1}</span><button type="button" onClick={() => { setRows((x) => x.filter((_, n) => n !== i)); setMsg(null); }} className="text-xs text-rose-300 inline-flex items-center gap-1" aria-label={`Remove question ${i + 1}`}><Trash2 className="w-3.5 h-3.5" />Remove</button></div>
+            <input className="input w-full" maxLength={200} placeholder="e.g. What is your phone number?" value={r.q} onChange={(e) => set(i, 'q', e.target.value)} aria-label={`Question ${i + 1}`} />
+            <textarea className="input w-full min-h-[64px]" maxLength={800} placeholder="The answer visitors will read" value={r.a} onChange={(e) => set(i, 'a', e.target.value)} aria-label={`Answer ${i + 1}`} />
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {FAQ_IDEAS.filter((q) => !rows.some((r) => r.q === q)).map((q) => <button key={q} type="button" onClick={() => add(q)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700">+ {q}</button>)}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
+        <button type="button" onClick={() => add()} disabled={rows.length >= 60} className="btn-chip">Add a question</button>
+        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button type="button" onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save ready answers'}</button></div>
+      </div>
+    </Card>
   );
 }
 
@@ -392,13 +437,13 @@ function Thread({ supabase, chat, onBack, onChanged }: { supabase: SupabaseClien
         <div className="absolute inset-0 overflow-y-auto px-3 py-3 space-y-1.5" style={{ backgroundColor: '#0b141a', backgroundImage: 'radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px)', backgroundSize: '18px 18px' }} aria-label="Conversation">
           {msgs.length === 0 && <p className="text-sm text-slate-400 text-center py-10">No messages yet.</p>}
           {msgs.map((m, i) => {
-            const mine = m.role !== 'visitor';
+            const mine = m.role === 'visitor'; // the visitor is on the right, our side (assistant and team) on the left
             const newDay = i === 0 || new Date(m.created_at).toDateString() !== new Date(msgs[i - 1].created_at).toDateString();
             return (
               <div key={m.id}>
                 {newDay && <div className="flex justify-center my-2"><span className="text-[11px] rounded-lg bg-slate-800/90 text-slate-300 px-3 py-1">{dayLabel(m.created_at)}</span></div>}
                 <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[84%] rounded-xl px-3 py-1.5 text-sm shadow-sm ${m.role === 'visitor' ? 'bg-slate-700/90 text-slate-100 rounded-tl-sm' : m.role === 'ai' ? `${HANDLER.ai.bubble} text-slate-100 rounded-tr-sm` : `${HANDLER.human.bubble} text-white rounded-tr-sm`}`}>
+                  <div className={`max-w-[84%] rounded-xl px-3 py-1.5 text-sm shadow-sm ${m.role === 'visitor' ? 'bg-slate-700/90 text-slate-100 rounded-tr-sm' : m.role === 'ai' ? `${HANDLER.ai.bubble} text-slate-100 rounded-tl-sm` : `${HANDLER.human.bubble} text-white rounded-tl-sm`}`}>
                     {m.role !== 'visitor' && <p className={`text-[11px] font-semibold mb-0.5 flex items-center gap-1.5 ${m.role === 'ai' ? 'text-teal-300' : 'text-indigo-100'}`}>{m.role === 'ai' ? <><span className="inline-flex items-center gap-1 rounded bg-teal-500/25 px-1.5 py-px text-[9px] tracking-wide"><Bot className="w-3 h-3" aria-hidden="true" />AI</span>Assistant</> : <><span className="inline-flex items-center gap-1 rounded bg-white/20 px-1.5 py-px text-[9px] tracking-wide"><UserCheck className="w-3 h-3" aria-hidden="true" />HUMAN</span>{m.agent_name || 'Team'}</>}</p>}
                     <p className="whitespace-pre-wrap break-words">{m.body}</p>
                     <p className="text-[10px] text-slate-300/60 text-right mt-0.5">{when(m.created_at)}{m.role === 'agent' && <CheckCheck className="w-3 h-3 inline ml-1 text-sky-300" aria-hidden="true" />}</p>
