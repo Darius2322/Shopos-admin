@@ -84,7 +84,7 @@ interface Group { id: string; label: string; icon: any; tabs: (Tab | Group)[] }
 const GROUPS: Group[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard', 'analytics'] },
   { id: 'customers', label: 'Businesses & people', icon: Briefcase, tabs: ['requests', 'businesses', 'inactive', 'bookings', 'businesstypes', 'branches', 'softdelete'] },
-  { id: 'aic', label: 'AI control', icon: Bot, tabs: ['aic_chats', 'aic_settings'] },
+  { id: 'aic', label: 'AI control', icon: Bot, tabs: ['aic_chats'] },
   { id: 'api', label: 'API', icon: KeyRound, tabs: ['api_apps', 'api_keys', 'api_commands', 'api_settings'] },
   { id: 'money', label: 'Money & plans', icon: Wallet, tabs: ['mpesa', 'packages', { id: 'messaging', label: 'Messaging', icon: MessageSquareText, tabs: ['msg_overview', 'msg_activity', 'msg_shops', 'credits', 'wa_access', 'msg_settings'] }] },
   { id: 'help', label: 'Feedback & support', icon: Headphones, tabs: ['support', 'features', 'reviews'] },

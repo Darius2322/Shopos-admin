@@ -4,14 +4,14 @@ import { ExternalLink, CheckCircle2, XCircle, Loader2, Clock, Ban, History, Arro
 import { Card } from '../components/ui';
 
 type Id = number | string;
-interface Row {
+export interface BuildRow {
   id: Id; sha: string; short: string; ref: string; environment: string; state: string; description: string; message: string; author: string;
   created_at: string; updated_at: string; url: string | null; log_url: string | null; replaced?: boolean;
   started_at?: string | null; finished_at?: string | null; duration_ms?: number | null; pushed_by?: string | null; can_log?: boolean;
 }
 
 type Kind = 'queued' | 'building' | 'ready' | 'failed' | 'blocked' | 'old';
-function kindOf(r: Row): Kind {
+export function kindOf(r: BuildRow): Kind {
   const s = r.state;
   if (s === 'success') return 'ready';
   if (s === 'in_progress') return 'building';
@@ -28,13 +28,13 @@ const META: Record<Kind, { label: string; tone: string }> = {
   blocked: { label: 'Blocked', tone: 'text-rose-200 bg-rose-500/25' },
   old: { label: 'Replaced', tone: 'text-slate-300 bg-slate-700/60' },
 };
-const isProd = (r: Row) => /production/i.test(r.environment);
+const isProd = (r: BuildRow) => /production/i.test(r.environment);
 const dur = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; };
 const ago = (iso: string, now: number) => { const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
 const stamp = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'medium' }) : '—';
 const norm = (m: string) => m.replace(/^release:\s*/i, '').trim().toLowerCase();
 /** How the newest build of an app ended: busy, failed or passed. Shown as a coloured dot on its tab. */
-function latestKind(rows: Row[]): Kind | null {
+function latestKind(rows: BuildRow[]): Kind | null {
   if (rows.some((r) => ['queued', 'building'].includes(kindOf(r)))) return 'building';
   const newest = [...rows].filter((r) => kindOf(r) !== 'old').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
   return newest ? kindOf(newest) : null;
@@ -42,12 +42,12 @@ function latestKind(rows: Row[]): Kind | null {
 const rank: Record<Kind, number> = { building: 5, queued: 4, failed: 3, blocked: 3, ready: 2, old: 1 };
 
 /** One change, as it went through staging and production. */
-interface Item { key: string; prod?: Row; stage?: Row }
+interface Item { key: string; prod?: BuildRow; stage?: BuildRow }
 const first = (i: Item) => i.prod ?? i.stage!;
 const when = (i: Item) => Math.max(...[i.prod, i.stage].filter(Boolean).map((r) => new Date(r!.created_at).getTime()));
 const worst = (i: Item): Kind => [i.prod, i.stage].filter(Boolean).map((r) => kindOf(r!)).sort((a, b) => rank[b] - rank[a])[0];
 
-function buildItems(rows: Row[]): Item[] {
+function buildItems(rows: BuildRow[]): Item[] {
   const items: Item[] = [];
   for (const r of rows) {
     const m = norm(r.message); const p = isProd(r);
@@ -66,7 +66,7 @@ function StatusIcon({ k, className = 'w-4 h-4' }: { k: Kind; className?: string 
   if (k === 'queued') return <Clock className={className} />;
   return <History className={className} />;
 }
-function Pill({ r, role }: { r: Row; role?: 'prod' | 'stage' | null }) {
+function Pill({ r, role }: { r: BuildRow; role?: 'prod' | 'stage' | null }) {
   const k = kindOf(r);
   const m = role === 'prod' ? { label: 'Live in production', tone: 'text-emerald-950 bg-emerald-400' } : role === 'stage' ? { label: 'Current on staging', tone: 'text-sky-950 bg-sky-400' } : META[k];
   return <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${m.tone}`}><StatusIcon k={k} className="w-3 h-3" />{m.label}</span>;
@@ -75,7 +75,7 @@ function Pill({ r, role }: { r: Row; role?: 'prod' | 'stage' | null }) {
 /** Every push, as it happens: queued, building, ready or failed, the way Vercel shows it. */
 export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   const [app, setApp] = useState<'app' | 'admin'>('app');
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [rows, setRows] = useState<BuildRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const [lastAt, setLastAt] = useState<number>(0);
@@ -89,7 +89,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   const load = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke('deploy-status', { body: { app } });
     if (error) { setErr('Could not reach the build status service.'); return; }
-    const d = data as { rows?: Row[]; error?: string; mode?: string };
+    const d = data as { rows?: BuildRow[]; error?: string; mode?: string };
     if (d.error === 'token_missing') { setErr('The GitHub access key is not set on the server, so build status cannot be read.'); return; }
     if (d.error === 'token_cannot_read') { setErr('The GitHub access key cannot read deployments. Give it read access to Deployments and Contents, then refresh.'); return; }
     if (d.error || !d.rows) { setErr('Build status is not available right now.'); return; }
@@ -112,7 +112,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
     const check = async () => {
       if (document.hidden) return;
       const { data } = await supabase.functions.invoke('deploy-status', { body: { app: other } });
-      const d = data as { rows?: Row[] } | null;
+      const d = data as { rows?: BuildRow[] } | null;
       if (!stop && d?.rows) setOtherState(latestKind(d.rows));
     };
     void check();
@@ -121,6 +121,20 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   }, [supabase, app]);
 
   const items = buildItems(rows ?? []);
+  // Opened from the build dot in the top bar: switch to that app and open that build.
+  const wanted = useRef<string | null>(null);
+  const [wantTick, setWantTick] = useState(0);
+  useEffect(() => {
+    const read = () => { try { const raw = sessionStorage.getItem('shopos.openbuild'); if (!raw) return; const w = JSON.parse(raw) as { app: 'app' | 'admin'; id: string }; wanted.current = String(w.id); setApp(w.app); setWantTick((t) => t + 1); } catch { /* ignore */ } };
+    read(); window.addEventListener('shopos:open-build', read);
+    return () => window.removeEventListener('shopos:open-build', read);
+  }, []);
+  useEffect(() => {
+    if (!wanted.current || !rows) return;
+    const hit = items.find((i) => String(i.prod?.id) === wanted.current || String(i.stage?.id) === wanted.current);
+    if (hit) { setOpenKey(hit.key); wanted.current = null; try { sessionStorage.removeItem('shopos.openbuild'); } catch { /* ignore */ } }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, wantTick]);
   const curProdId = rows?.find((r) => kindOf(r) === 'ready' && isProd(r))?.id;
   const curStageId = rows?.find((r) => kindOf(r) === 'ready' && !isProd(r))?.id;
   const failedItems = items.filter((i) => ['failed', 'blocked'].includes(worst(i)));
@@ -152,7 +166,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
     if (d.ok) { setFlash(`Build started for ${what}${d.sha ? ` (${d.sha})` : ''}`); window.setTimeout(() => void load(), 1500); return; }
     setFlash(d.error === 'no_token' ? 'The Vercel access key is not set on the server.' : d.error === 'no_commit_found' ? 'No commit found on that branch yet.' : `The build could not start${d.why ? `: ${d.why}` : '.'}`);
   }, [supabase, app, load]);
-  const branchOf = (r: Row): 'staging' | 'main' => (r.ref === 'main' || isProd(r) ? 'main' : 'staging');
+  const branchOf = (r: BuildRow): 'staging' | 'main' => (r.ref === 'main' || isProd(r) ? 'main' : 'staging');
 
   const curProd = rows?.find((r) => r.id === curProdId); const curStage = rows?.find((r) => r.id === curStageId);
   const sameLive = !!curProd && !!curStage && (norm(curProd.message) === norm(curStage.message) || (!!curProd.sha && curProd.sha === curStage.sha));
@@ -284,18 +298,18 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   return <div className="min-w-0"><div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div><div className="text-sm mt-0.5 break-words">{children}</div></div>;
 }
 
-function Detail({ item, app, supabase, now, curProdId, curStageId, onBack, onRetry, starting }: { item: Item; app: 'app' | 'admin'; supabase: SupabaseClient; now: number; curProdId?: Id; curStageId?: Id; onBack: () => void; onRetry: (r: Row) => void; starting: string | null }) {
+function Detail({ item, app, supabase, now, curProdId, curStageId, onBack, onRetry, starting }: { item: Item; app: 'app' | 'admin'; supabase: SupabaseClient; now: number; curProdId?: Id; curStageId?: Id; onBack: () => void; onRetry: (r: BuildRow) => void; starting: string | null }) {
   const r0 = first(item);
   const [copied, setCopied] = useState(false);
   const [log, setLog] = useState<{ id: Id; lines: string[] | null; loading: boolean } | null>(null);
-  const loadLog = async (r: Row) => {
+  const loadLog = async (r: BuildRow) => {
     setLog({ id: r.id, lines: null, loading: true });
     const { data } = await supabase.functions.invoke('deploy-status', { body: { app, log: String(r.id) } });
     const d = data as { lines?: string[] } | null;
     setLog({ id: r.id, lines: d?.lines ?? null, loading: false });
   };
   const copy = async () => { try { await navigator.clipboard.writeText(r0.sha); setCopied(true); window.setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ } };
-  const rows = [item.prod, item.stage].filter(Boolean) as Row[];
+  const rows = [item.prod, item.stage].filter(Boolean) as BuildRow[];
   return (
     <div className="space-y-4">
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm text-slate-300 hover:text-ink min-h-[40px]"><ArrowLeft className="w-4 h-4" />Back to builds</button>

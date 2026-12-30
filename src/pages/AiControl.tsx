@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { Bot, ChevronLeft, CheckCheck, Check, Clipboard, Hand, Headset, Info, Loader2, MessageSquare, MessagesSquare, Pencil, RefreshCw, Send, Smile, StickyNote, Trash2, UserCheck, UserRound, X, Zap } from 'lucide-react';
+import { BarChart3, Bot, ChevronLeft, CheckCheck, Check, Clipboard, ClipboardList, Clock, Hand, Headset, Info, Loader2, MessageSquare, MessagesSquare, Pencil, RefreshCw, Send, Settings as SettingsIcon, Smile, StickyNote, Trash2, UserCheck, UserRound, X, Zap } from 'lucide-react';
 import { Card } from '../components/ui';
 import { chime, soundOn, toast } from '../lib/badges';
 
-interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number; faqs?: { q: string; a: string }[] }
+interface Settings { enabled: boolean; handoff_enabled: boolean; greeting: string; paused_message: string; handoff_message: string; extra_rules: string; extra_knowledge: string; keep_days: number; faqs?: { q: string; a: string }[]; auto_resume_enabled?: boolean; auto_resume_seconds?: number }
 interface Chat { id: string; status: 'ai' | 'waiting' | 'human' | 'closed'; visitor_name: string | null; visitor_contact: string | null; page: string | null; created_at: string; last_message_at: string; admin_unread: boolean; handled_by: string | null; handoff_reason: 'asked_for_person' | 'ai_unsure' | 'visitor_button' | null; admin_note: string | null; visitor_no: number | null; last_preview: string | null; last_role: 'visitor' | 'ai' | 'agent' | null }
 interface Msg { id: number; role: 'visitor' | 'ai' | 'agent'; body: string; agent_name: string | null; created_at: string }
 
@@ -18,13 +18,44 @@ const when = (iso: string) => { const d = new Date(iso); const today = new Date(
 
 /** Controls for the website assistant: switch it on or off, change what it says, take a chat over from it, and reply as a person. */
 export default function AiControl({ supabase, view }: { supabase: SupabaseClient; view: 'chats' | 'settings' }) {
+  const [mode, setMode] = useState<'chats' | 'summary'>('chats');
+  const [settingsOpen, setSettingsOpen] = useState(view === 'settings');
+  const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSettingsOpen(false); };
+    window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+  }, [settingsOpen]);
   return (
-    <div className={`${view === 'chats' ? 'max-w-6xl' : 'max-w-4xl'} space-y-4`}>
-      <div>
-        <h2 className="font-display text-lg font-semibold">{view === 'chats' ? 'Conversations' : 'Assistant settings'}</h2>
-        <p className="text-xs text-slate-400">The assistant on the ShopOS website. It only answers about ShopOS and can never see a shop or an account.</p>
+    <div className="max-w-6xl space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold">Conversations</h2>
+          <p className="text-xs text-slate-400">The assistant on the ShopOS website. It only answers about ShopOS and can never see a shop or an account.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex p-1 rounded-full bg-slate-800/80" role="tablist" aria-label="View">
+            {([['chats', 'Chats', MessagesSquare], ['summary', 'Summary', ClipboardList]] as const).map(([k, l, Icon]) => (
+              <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs font-medium transition-colors ${mode === k ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:text-white'}`}><Icon className="w-3.5 h-3.5" aria-hidden="true" />{l}</button>
+            ))}
+          </div>
+          <button onClick={() => setSettingsOpen(true)} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-slate-800 hover:bg-slate-700 text-sm font-medium" aria-haspopup="dialog"><SettingsIcon className="w-4 h-4" aria-hidden="true" />Settings</button>
+        </div>
       </div>
-      {view === 'chats' ? <Chats supabase={supabase} onWaiting={() => undefined} /> : <SettingsForm supabase={supabase} />}
+      {mode === 'chats' ? <Chats supabase={supabase} onWaiting={() => undefined} openId={openId} /> : <Summary supabase={supabase} onOpen={(id) => { setOpenId(id); setMode('chats'); }} />}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Assistant settings">
+          <button className="absolute inset-0 bg-black/60 backdrop-blur-[1px]" onClick={() => setSettingsOpen(false)} aria-label="Close settings" tabIndex={-1} />
+          <div className="relative w-full sm:max-w-xl h-full bg-paper border-l border-slate-700 shadow-2xl flex flex-col">
+            <div className="shrink-0 flex items-center gap-3 px-4 py-3 border-b border-slate-700 bg-gradient-to-r from-emerald-600/20 to-transparent">
+              <span className="w-10 h-10 rounded-xl bg-emerald-600/25 text-emerald-300 grid place-items-center" aria-hidden="true"><Bot className="w-5 h-5" /></span>
+              <div className="min-w-0 flex-1"><p className="font-display font-semibold leading-tight">Assistant settings</p><p className="text-xs text-slate-400">What it says, what it knows and when it hands over</p></div>
+              <button onClick={() => setSettingsOpen(false)} aria-label="Close settings" className="w-9 h-9 rounded-full inline-flex items-center justify-center hover:bg-slate-800"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4"><SettingsForm supabase={supabase} /></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -119,11 +150,118 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
         <label className="block text-xs text-slate-400">Extra information (offers, hours, new features)<textarea className="input mt-1 min-h-[110px]" maxLength={4000} placeholder="e.g. Our office is open Monday to Saturday, 8am to 6pm." value={s.extra_knowledge} onChange={(e) => patch({ extra_knowledge: e.target.value })} /></label>
         <p className="text-[11px] text-slate-500">Prices, packages and contact details are read live from the platform, so you do not need to type those.</p>
       </Card>
+      <AutoCard supabase={supabase} enabled={s.auto_resume_enabled ?? true} seconds={s.auto_resume_seconds ?? 90} />
       <FaqCard supabase={supabase} initial={s.faqs ?? []} />
       <Card className="flex flex-wrap items-center justify-between gap-3">
         <label className="text-xs text-slate-400">Keep saved chats for <input type="number" min={7} max={365} className="input inline-block w-20 mx-1 py-1" value={s.keep_days} onChange={(e) => patch({ keep_days: Number(e.target.value) || 90 })} /> days, then delete them</label>
         <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save settings'}</button></div>
       </Card>
+    </div>
+  );
+}
+
+/** If nobody from the team answers a handed-over chat in time, the assistant takes it back so the visitor is never left waiting. */
+function AutoCard({ supabase, enabled, seconds }: { supabase: SupabaseClient; enabled: boolean; seconds: number }) {
+  const [on, setOn] = useState(enabled);
+  const [secs, setSecs] = useState(seconds);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  async function save() {
+    setBusy(true); setMsg(null);
+    const { error } = await supabase.rpc('admin_ai_site_auto_set', { p_enabled: on, p_seconds: Math.max(20, Math.min(1800, Math.round(secs) || 90)) });
+    setBusy(false);
+    setMsg(error ? { ok: false, text: 'Could not save. Try again.' } : { ok: true, text: 'Saved.' });
+  }
+  const label = secs >= 120 ? `${Math.round(secs / 60)} minutes` : `${secs} seconds`;
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-start gap-3">
+        <span className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 grid place-items-center shrink-0" aria-hidden="true"><Clock className="w-4.5 h-4.5" /></span>
+        <div className="flex-1 min-w-0"><p className="font-medium text-sm">If nobody answers, the assistant comes back</p><p className="text-xs text-slate-400">When a visitor is waiting for a person and nobody has replied, the assistant takes the chat again after the time below, and tells the visitor it will keep helping.</p></div>
+        <Switch on={on} onChange={() => { setOn(!on); setMsg(null); }} label="Automatic return to the assistant" />
+      </div>
+      <div className={`flex flex-wrap items-center gap-3 ${on ? '' : 'opacity-50 pointer-events-none'}`}>
+        <label className="text-xs text-slate-400">Wait for <input type="number" min={20} max={1800} step={10} className="input inline-block w-24 mx-1 py-1" value={secs} onChange={(e) => { setSecs(Number(e.target.value) || 90); setMsg(null); }} /> seconds <span className="text-slate-500">({label})</span></label>
+        <div className="flex gap-1.5">{[30, 60, 120, 300].map((n) => <button key={n} type="button" onClick={() => { setSecs(n); setMsg(null); }} className={`text-[11px] px-2.5 py-1 rounded-full ${secs === n ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{n >= 120 ? `${n / 60} min` : `${n}s`}</button>)}</div>
+      </div>
+      <div className="flex items-center justify-end gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button type="button" onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save'}</button></div>
+    </Card>
+  );
+}
+
+interface SumMsg { id: number; chat_id: string; role: 'visitor' | 'ai' | 'agent'; body: string; agent_name: string | null; created_at: string }
+const RANGES: ['today' | '7' | '30', string][] = [['today', 'Today'], ['7', 'Last 7 days'], ['30', 'Last 30 days']];
+
+/** Plain-words summaries of the chats, worked out from the messages. Choose the ones you handled or the ones the assistant handled. */
+function Summary({ supabase, onOpen }: { supabase: SupabaseClient; onOpen: (id: string) => void }) {
+  const [range, setRange] = useState<'today' | '7' | '30'>('7');
+  const [who, setWho] = useState<'all' | 'me' | 'ai'>('all');
+  const [data, setData] = useState<{ chat: Chat; msgs: Msg[] }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const load = useCallback(async () => {
+    setFailed(false); setData(null);
+    const since = new Date(); since.setHours(0, 0, 0, 0); if (range !== 'today') since.setDate(since.getDate() - Number(range));
+    const { data: chats, error } = await supabase.from('site_chats').select('*').gte('created_at', since.toISOString()).order('created_at', { ascending: false }).limit(150);
+    if (error) { setFailed(true); return; }
+    const list = (chats ?? []) as Chat[];
+    const by = new Map<string, Msg[]>();
+    if (list.length) {
+      const { data: ms, error: e2 } = await supabase.from('site_chat_messages').select('id,chat_id,role,body,agent_name,created_at').in('chat_id', list.map((c) => c.id)).order('id').limit(3000);
+      if (e2) { setFailed(true); return; }
+      for (const m of (ms ?? []) as SumMsg[]) { const a = by.get(m.chat_id) ?? []; a.push(m as unknown as Msg); by.set(m.chat_id, a); }
+    }
+    setData(list.map((chat) => ({ chat, msgs: by.get(chat.id) ?? [] })));
+  }, [supabase, range]);
+  useEffect(() => { void load(); }, [load]);
+
+  const rows = useMemo(() => (data ?? []).map((r) => {
+    const sum = summarise(r.chat, r.msgs);
+    const names = Array.from(new Set(r.msgs.filter((m) => m.role === 'agent').map((m) => m.agent_name || 'Team')));
+    return { ...r, sum, names, by: sum.team > 0 ? ('me' as const) : ('ai' as const) };
+  }), [data]);
+  const shown = rows.filter((r) => who === 'all' || r.by === who);
+  const topics = useMemo(() => { const c = new Map<string, number>(); for (const r of shown) for (const t of r.sum.topics) c.set(t, (c.get(t) ?? 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6); }, [shown]);
+  const byMe = rows.filter((r) => r.by === 'me').length; const byAi = rows.length - byMe;
+  const handed = rows.filter((r) => r.chat.handoff_reason).length;
+  const reportText = () => `Chat summary (${RANGES.find((x) => x[0] === range)?.[1]})\nChats: ${rows.length}. Handled by the assistant: ${byAi}. Handled by the team: ${byMe}. Passed to a person: ${handed}.\n\n` + shown.map((r) => `${label(r.chat)} (${when(r.chat.created_at)}) - ${r.by === 'me' ? `handled by ${r.names.join(', ')}` : 'handled by the assistant'}. ${r.sum.topics.length ? 'About: ' + r.sum.topics.join(', ') + '. ' : ''}${r.sum.first ? 'Asked: ' + r.sum.first.slice(0, 120) : ''}`).join('\n');
+  async function copy() { try { await navigator.clipboard.writeText(reportText()); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* blocked */ } }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">{RANGES.map(([k, l]) => <button key={k} onClick={() => setRange(k)} className={`px-3 h-8 rounded-full text-xs ${range === k ? 'bg-emerald-600 text-white font-medium' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{l}</button>)}</div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {([['all', 'All chats'], ['me', 'Handled by me'], ['ai', 'Handled by the assistant']] as const).map(([k, l]) => <button key={k} onClick={() => setWho(k)} className={`px-3 h-8 rounded-full text-xs ${who === k ? (k === 'ai' ? 'bg-teal-600 text-white font-medium' : k === 'me' ? 'bg-indigo-600 text-white font-medium' : 'bg-emerald-600 text-white font-medium') : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{l}</button>)}
+          <button onClick={() => void copy()} disabled={!shown.length} className="btn-chip disabled:opacity-40"><Clipboard className="w-4 h-4" />{copied ? 'Copied' : 'Copy report'}</button>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {([[MessagesSquare, 'Chats', rows.length, 'text-slate-100', 'bg-slate-700/60'], [Bot, 'Handled by the assistant', byAi, 'text-teal-300', 'bg-teal-500/20'], [UserCheck, 'Handled by the team', byMe, 'text-indigo-300', 'bg-indigo-500/20'], [Hand, 'Passed to a person', handed, 'text-amber-300', 'bg-amber-500/20']] as const).map(([Icon, name, n, tone, bg]) => (
+          <div key={name} className="card p-3 flex items-center gap-3"><span className={`w-10 h-10 rounded-xl grid place-items-center shrink-0 ${bg}`} aria-hidden="true"><Icon className={`w-5 h-5 ${tone}`} /></span><div><div className={`font-display text-xl font-semibold leading-none ${tone}`}>{n}</div><div className="text-[11px] text-slate-400 mt-1">{name}</div></div></div>
+        ))}
+      </div>
+      {topics.length > 0 && <div className="card p-3"><p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2 inline-flex items-center gap-1.5"><BarChart3 className="w-3.5 h-3.5" />What people asked about</p><div className="flex flex-wrap gap-1.5">{topics.map(([t, n]) => <span key={t} className="text-xs rounded-full bg-slate-800 px-2.5 py-1">{t} <span className="text-emerald-300 font-semibold">{n}</span></span>)}</div></div>}
+      {failed && <Card className="py-6 text-center text-sm text-slate-400">Could not load the summary. <button onClick={() => void load()} className="underline text-ink ml-1">Try again</button></Card>}
+      {!failed && data === null && <Card className="py-8 text-center text-sm text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Loading…</Card>}
+      {!failed && data !== null && shown.length === 0 && <Card className="py-8 text-center text-sm text-slate-400">No chats match this choice yet.</Card>}
+      <div className="space-y-2">
+        {shown.map((r) => (
+          <div key={r.chat.id} className={`card p-3 border-l-4 ${r.by === 'me' ? HANDLER.human.bar : HANDLER.ai.bar}`}>
+            <div className="flex items-center gap-3">
+              <Avatar chat={r.chat} size="w-9 h-9" />
+              <div className="min-w-0 flex-1"><p className="text-sm font-medium truncate">{label(r.chat)}{r.chat.visitor_contact ? <span className="text-slate-500 font-normal"> · {r.chat.visitor_contact}</span> : null}</p><p className="text-[11px] text-slate-500">{when(r.chat.created_at)} · {r.sum.visitor + r.sum.ai + r.sum.team} messages{r.sum.mins > 0 ? ` over ${r.sum.mins} min` : ''}</p></div>
+              <span className={`inline-flex items-center gap-1 text-[10px] rounded-full px-2 py-0.5 shrink-0 ${r.by === 'me' ? HANDLER.human.chip : HANDLER.ai.chip}`}>{r.by === 'me' ? <><UserCheck className="w-3 h-3" aria-hidden="true" />{r.names.join(', ')}</> : <><Bot className="w-3 h-3" aria-hidden="true" />Assistant</>}</span>
+              <button onClick={() => onOpen(r.chat.id)} className="btn-chip shrink-0">Open</button>
+            </div>
+            <div className="mt-2 space-y-1 text-xs text-slate-300">
+              {r.sum.topics.length > 0 && <p><span className="text-slate-500">About: </span>{r.sum.topics.join(', ')}</p>}
+              {r.sum.first && <p><span className="text-slate-500">Asked: </span>{r.sum.first.slice(0, 160)}</p>}
+              <p><span className="text-slate-500">What happened: </span>{r.by === 'me' ? `${r.names.join(' and ')} answered with ${r.sum.team} repl${r.sum.team === 1 ? 'y' : 'ies'}${r.chat.handoff_reason ? ` (${REASON[r.chat.handoff_reason].toLowerCase()})` : ''}.` : r.chat.status === 'waiting' ? 'Waiting for a person.' : `The assistant answered with ${r.sum.ai} repl${r.sum.ai === 1 ? 'y' : 'ies'}.`}{r.sum.upset ? ' The visitor may have been upset.' : ''}</p>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -202,7 +340,7 @@ function Avatar({ chat, size = 'w-11 h-11' }: { chat: Pick<Chat, 'visitor_no' | 
 }
 const dayLabel = (iso: string) => { const d = new Date(iso); const t = new Date(); const y = new Date(Date.now() - 86400000); if (d.toDateString() === t.toDateString()) return 'Today'; if (d.toDateString() === y.toDateString()) return 'Yesterday'; return d.toLocaleDateString('en-KE', { weekday: 'long', day: 'numeric', month: 'long' }); };
 
-function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (n: number) => void }) {
+function Chats({ supabase, onWaiting, openId }: { supabase: SupabaseClient; onWaiting: (n: number) => void; openId?: string | null }) {
   const [filter, setFilter] = useState<'all' | Chat['status']>('all');
   const [chats, setChats] = useState<Chat[]>([]);
   const [busy, setBusy] = useState(true);
@@ -214,6 +352,8 @@ function Chats({ supabase, onWaiting }: { supabase: SupabaseClient; onWaiting: (
   const [updated, setUpdated] = useState<Date | null>(null);
   const [spin, setSpin] = useState(false);
   const [aiReplies, setAiReplies] = useState(0);
+  const jumped = useRef<string | null>(null);
+  useEffect(() => { if (openId && jumped.current !== openId) { const hit = chats.find((c) => c.id === openId); if (hit) { setOpen(hit); jumped.current = openId; } } }, [openId, chats]);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.from('site_chats').select('*').order('last_message_at', { ascending: false }).limit(200);

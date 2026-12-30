@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Bot, Briefcase, LayoutDashboard, Menu, RefreshCw, Rocket, Wallet } from 'lucide-react';
 import { AppStatusPill } from './components/AppStatusPill';
+import { BuildDot } from './components/BuildDot';
 import { ConnectionPill } from './components/ConnectionPill';
 import { supabase } from './lib/supabase';
 import { Centered } from './components/ui';
@@ -251,6 +252,7 @@ function Shell({ supabase, onSignOut }: { supabase: SupabaseClient; onSignOut: (
             </button>
                         <ConnectionPill />
             <AppStatusPill key={`pill${refreshKey}`} supabase={supabase} onOpen={() => selectTab('settings')} />
+            <BuildDot supabase={supabase} onOpen={() => selectTab('gl_builds')} />
             <button aria-label="AI assistant" title="AI assistant" onClick={() => selectTab('assistant')} className="p-1.5 text-slate-400 hover:text-ink shrink-0"><Bot className="w-5 h-5" /></button>
             <div className="flex-1 min-w-0"><GlobalSearch supabase={supabase} onOpenBusiness={openBusiness} onGo={(t) => selectTab(t)} /></div>
             <div className="flex items-center gap-0.5 shrink-0">
