@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { kindOf, type BuildRow } from '../pages/LiveBuilds';
+import { dedupe, kindOf, type BuildRow } from '../pages/LiveBuilds';
 
 type Look = { state: 'building' | 'failed' | 'ready'; app: 'app' | 'admin'; id: string; title: string };
 const APPS: { key: 'app' | 'admin'; name: string }[] = [{ key: 'app', name: 'Website and owner app' }, { key: 'admin', name: 'Admin portal' }];
 
 /** The newest build of one app: one that is busy wins, then the newest one that finished. */
-function pick(rows: BuildRow[]): { kind: 'building' | 'failed' | 'ready'; row: BuildRow } | null {
+function pick(all: BuildRow[]): { kind: 'building' | 'failed' | 'ready'; row: BuildRow } | null {
+  const rows = dedupe(all);
   const busy = rows.find((r) => ['queued', 'building'].includes(kindOf(r)));
   if (busy) return { kind: 'building', row: busy };
   const newest = [...rows].filter((r) => kindOf(r) !== 'old').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];

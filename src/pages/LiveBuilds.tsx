@@ -33,8 +33,22 @@ const dur = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); retu
 const ago = (iso: string, now: number) => { const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
 const stamp = (iso?: string | null) => iso ? new Date(iso).toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'medium' }) : '—';
 const norm = (m: string) => m.replace(/^release:\s*/i, '').trim().toLowerCase();
+/** The same commit can appear several times (a blocked duplicate, a retry). Keep the one that tells the truth. */
+const pref: Record<Kind, number> = { building: 5, queued: 4, ready: 3, failed: 2, blocked: 1, old: 0 };
+export function dedupe(rows: BuildRow[]): BuildRow[] {
+  const best = new Map<string, BuildRow>();
+  for (const r of rows) {
+    const key = `${isProd(r) ? 'p' : 's'}:${r.sha || norm(r.message) || String(r.id)}`;
+    const cur = best.get(key);
+    if (!cur) { best.set(key, r); continue; }
+    const a = pref[kindOf(r)]; const b = pref[kindOf(cur)];
+    if (a > b || (a === b && new Date(r.created_at).getTime() > new Date(cur.created_at).getTime())) best.set(key, r);
+  }
+  return [...best.values()];
+}
 /** How the newest build of an app ended: busy, failed or passed. Shown as a coloured dot on its tab. */
-function latestKind(rows: BuildRow[]): Kind | null {
+function latestKind(all: BuildRow[]): Kind | null {
+  const rows = dedupe(all);
   if (rows.some((r) => ['queued', 'building'].includes(kindOf(r)))) return 'building';
   const newest = [...rows].filter((r) => kindOf(r) !== 'old').sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
   return newest ? kindOf(newest) : null;
@@ -48,14 +62,9 @@ const when = (i: Item) => Math.max(...[i.prod, i.stage].filter(Boolean).map((r) 
 const worst = (i: Item): Kind => [i.prod, i.stage].filter(Boolean).map((r) => kindOf(r!)).sort((a, b) => rank[b] - rank[a])[0];
 
 function buildItems(rows: BuildRow[]): Item[] {
-  const items: Item[] = [];
-  for (const r of rows) {
-    const m = norm(r.message); const p = isProd(r);
-    const mate = items.find((it) => norm(first(it).message) === m && (p ? !it.prod : !it.stage));
-    if (mate) { if (p) mate.prod = r; else mate.stage = r; }
-    else items.push({ key: String(r.id), ...(p ? { prod: r } : { stage: r }) });
-  }
-  return items.sort((a, b) => when(b) - when(a));
+  return dedupe(rows)
+    .map((r): Item => ({ key: String(r.id), ...(isProd(r) ? { prod: r } : { stage: r }) }))
+    .sort((x, y) => when(y) - when(x));
 }
 
 function StatusIcon({ k, className = 'w-4 h-4' }: { k: Kind; className?: string }) {
@@ -135,17 +144,14 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
     if (hit) { setOpenKey(hit.key); wanted.current = null; try { sessionStorage.removeItem('shopos.openbuild'); } catch { /* ignore */ } }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, wantTick]);
-  const curProdId = rows?.find((r) => kindOf(r) === 'ready' && isProd(r))?.id;
-  const curStageId = rows?.find((r) => kindOf(r) === 'ready' && !isProd(r))?.id;
+  const clean = dedupe(rows ?? []).sort((x, y) => new Date(y.created_at).getTime() - new Date(x.created_at).getTime());
+  const curProdId = clean.find((r) => kindOf(r) === 'ready' && isProd(r))?.id;
+  const curStageId = clean.find((r) => kindOf(r) === 'ready' && !isProd(r))?.id;
   const failedItems = items.filter((i) => ['failed', 'blocked'].includes(worst(i)));
-  const shown = (show === 'all' ? items : failedItems).sort((a, b) => {
-    const cur = (i: Item) => ((i.prod && i.prod.id === curProdId) || (i.stage && i.stage.id === curStageId) ? 1 : 0);
-    const bld = (i: Item) => (['building', 'queued'].includes(worst(i)) ? 1 : 0);
-    return bld(b) - bld(a) || cur(b) - cur(a) || when(b) - when(a);
-  });
-  const buildingRows = (rows ?? []).filter((r) => ['queued', 'building'].includes(kindOf(r)));
+  const shown = show === 'all' ? items : failedItems;
+  const buildingRows = clean.filter((r) => ['queued', 'building'].includes(kindOf(r)));
   const active = buildingRows.length > 0;
-  const recent = !!rows?.[0] && now - new Date(rows[0].created_at).getTime() < 180000;
+  const recent = !!clean[0] && now - new Date(clean[0].created_at).getTime() < 180000;
   useEffect(() => {
     const ms = active || recent ? 3000 : 15000;
     const t = window.setInterval(() => { if (!document.hidden) void load(); }, ms);
@@ -168,7 +174,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
   }, [supabase, app, load]);
   const branchOf = (r: BuildRow): 'staging' | 'main' => (r.ref === 'main' || isProd(r) ? 'main' : 'staging');
 
-  const curProd = rows?.find((r) => r.id === curProdId); const curStage = rows?.find((r) => r.id === curStageId);
+  const curProd = clean.find((r) => r.id === curProdId); const curStage = clean.find((r) => r.id === curStageId);
   const sameLive = !!curProd && !!curStage && (norm(curProd.message) === norm(curStage.message) || (!!curProd.sha && curProd.sha === curStage.sha));
 
   const openItem = openKey ? items.find((i) => i.key === openKey) : undefined;
@@ -248,7 +254,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
           ))}
         </div>
       )}
-      {rows && show === 'failed' && shown.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No failed builds in the latest {rows.length}.</Card>}
+      {rows && show === 'failed' && shown.length === 0 && <Card className="p-8 text-center text-sm text-slate-400">No failed builds in the latest {items.length}.</Card>}
 
       <div className="space-y-2.5">
         {shown.map((it) => {
@@ -289,7 +295,7 @@ export default function LiveBuilds({ supabase }: { supabase: SupabaseClient }) {
           );
         })}
       </div>
-      <p className="text-xs text-slate-500">Tap a build for its details and log. Updates every few seconds while something is building, and every 15 seconds otherwise.</p>
+      <p className="text-xs text-slate-500">Newest first, one row per build. Tap a build for its details and log. Updates every few seconds while something is building, and every 15 seconds otherwise.</p>
     </div>
   );
 }

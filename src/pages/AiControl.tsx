@@ -91,6 +91,32 @@ const HANDLER: Record<Chat['status'], { bar: string; chip: string; bubble: strin
 };
 const EMOJIS = ['😀','😊','😉','🙂','😍','🙏','👍','👌','👏','🙌','💪','🎉','✅','⭐','🔥','💯','❤️','😅','😂','🤝','📱','💳','🛒','📦','📊','🧾','⏰','📞','💬','👋','😎','🤔'];
 
+/** A tick that draws itself. */
+function Tick({ className = 'w-4 h-4' }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path className="aic-tick" d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+}
+/** Shows briefly after something is saved. */
+function SavedToast({ show, text = 'Saved' }: { show: boolean; text?: string }) {
+  if (!show) return null;
+  return <div className="fixed top-5 left-1/2 z-[70] aic-toast pointer-events-none" role="status"><span className="inline-flex items-center gap-2 rounded-full bg-emerald-500 text-white pl-2.5 pr-4 py-2 text-sm font-medium shadow-lg"><span className="w-6 h-6 rounded-full bg-white/25 grid place-items-center"><Tick className="w-4 h-4" /></span>{text}</span></div>;
+}
+/** A save button that shows Saving, then a tick that draws itself. */
+function SaveButton({ busy, done, onClick, label }: { busy: boolean; done: boolean; onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} disabled={busy} className={`btn-primary inline-flex items-center justify-center gap-2 min-w-[132px] transition-colors ${done ? '!bg-emerald-500' : ''}`}>
+      {busy ? <><Loader2 className="w-4 h-4 animate-spin" />Saving…</> : done ? <><Tick />Saved</> : label}
+    </button>
+  );
+}
+/** Remembers for two seconds that something was saved. */
+function useSaved(): [boolean, () => void] {
+  const [done, setDone] = useState(false);
+  const t = useRef<number | undefined>(undefined);
+  const flash = useCallback(() => { setDone(true); if (t.current) window.clearTimeout(t.current); t.current = window.setTimeout(() => setDone(false), 2200); }, []);
+  useEffect(() => () => { if (t.current) window.clearTimeout(t.current); }, []);
+  return [done, flash];
+}
+
 function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onChange} className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${on ? 'bg-field-600' : 'bg-slate-600'}`}><span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} /></button>;
 }
@@ -117,23 +143,32 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [failed, setFailed] = useState(false);
-  const fetchIt = useCallback(async () => { setFailed(false); const { data, error } = await supabase.from('site_ai_settings').select('*').eq('id', 1).maybeSingle(); if (error || !data) setFailed(true); else setS(data as Settings); }, [supabase]);
+  const [done, flash] = useSaved();
+  const [keepText, setKeepText] = useState('');
+  const fetchIt = useCallback(async () => { setFailed(false); const { data, error } = await supabase.from('site_ai_settings').select('*').eq('id', 1).maybeSingle(); if (error || !data) setFailed(true); else { setS(data as Settings); setKeepText(String((data as Settings).keep_days ?? 90)); } }, [supabase]);
   useEffect(() => { void fetchIt(); }, [fetchIt]);
   if (failed) return <Card className="py-8 text-center text-sm text-slate-400">Could not load the settings. <button onClick={() => void fetchIt()} className="underline text-ink ml-1">Try again</button></Card>;
   if (!s) return <Card className="py-8 text-center text-sm text-slate-400"><Loader2 className="w-4 h-4 animate-spin inline mr-2" />Loading…</Card>;
   const patch = (p: Partial<Settings>) => { setS({ ...s, ...p }); setMsg(null); };
-  async function save() {
-    if (!s) return;
+  async function save(next?: Settings) {
+    const v = next ?? s;
+    if (!v) return;
+    const days = Math.max(1, Math.min(365, Math.round(Number(keepText)) || v.keep_days || 90));
     setBusy(true); setMsg(null);
-    const { error } = await supabase.rpc('admin_ai_site_set', { p_enabled: s.enabled, p_handoff_enabled: s.handoff_enabled, p_greeting: s.greeting, p_paused_message: s.paused_message, p_handoff_message: s.handoff_message, p_extra_rules: s.extra_rules, p_extra_knowledge: s.extra_knowledge, p_keep_days: s.keep_days });
+    const { error } = await supabase.rpc('admin_ai_site_set', { p_enabled: v.enabled, p_handoff_enabled: v.handoff_enabled, p_greeting: v.greeting, p_paused_message: v.paused_message, p_handoff_message: v.handoff_message, p_extra_rules: v.extra_rules, p_extra_knowledge: v.extra_knowledge, p_keep_days: days });
     setBusy(false);
-    setMsg(error ? { ok: false, text: 'Could not save. Check your connection and try again.' } : { ok: true, text: 'Saved. The website uses the new settings within a minute.' });
+    if (error) { setMsg({ ok: false, text: 'Could not save. Check your connection and try again.' }); return; }
+    setKeepText(String(days)); setS({ ...v, keep_days: days });
+    flash();
   }
+  /** A switch saves straight away, so you never have to remember to press Save. */
+  const flip = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); setMsg(null); void save(n); };
   return (
     <div className="space-y-3">
+      <SavedToast show={done} text="Settings saved" />
       <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Assistant is on</p><p className="text-xs text-slate-400">Off: the chat bubble still opens but shows the resting message below and does not answer.</p></div><Switch on={s.enabled} label="Assistant is on" onChange={() => patch({ enabled: !s.enabled })} /></div>
-        <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><div><p className="text-sm font-medium">Allow talking to a person</p><p className="text-xs text-slate-400">Visitors can ask for the team, and the assistant offers it when it cannot help.</p></div><Switch on={s.handoff_enabled} label="Allow talking to a person" onChange={() => patch({ handoff_enabled: !s.handoff_enabled })} /></div>
+        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Assistant is on</p><p className="text-xs text-slate-400">Off: the chat bubble still opens but shows the resting message below and does not answer.</p></div><Switch on={s.enabled} label="Assistant is on" onChange={() => flip({ enabled: !s.enabled })} /></div>
+        <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><div><p className="text-sm font-medium">Allow talking to a person</p><p className="text-xs text-slate-400">Visitors can ask for the team, and the assistant offers it when it cannot help.</p></div><Switch on={s.handoff_enabled} label="Allow talking to a person" onChange={() => flip({ handoff_enabled: !s.handoff_enabled })} /></div>
       </Card>
       <Card className="space-y-3">
         <p className="font-medium text-sm">What visitors read</p>
@@ -153,8 +188,8 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
       <AutoCard supabase={supabase} enabled={s.auto_resume_enabled ?? true} seconds={s.auto_resume_seconds ?? 90} />
       <FaqCard supabase={supabase} initial={s.faqs ?? []} />
       <Card className="flex flex-wrap items-center justify-between gap-3">
-        <label className="text-xs text-slate-400">Keep saved chats for <input type="number" min={7} max={365} className="input inline-block w-20 mx-1 py-1" value={s.keep_days} onChange={(e) => patch({ keep_days: Number(e.target.value) || 90 })} /> days, then delete them</label>
-        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save settings'}</button></div>
+        <label className="text-xs text-slate-400">Keep saved chats for <input type="text" inputMode="numeric" pattern="[0-9]*" className="input inline-block w-20 mx-1 py-1 text-center" value={keepText} onChange={(e) => { setKeepText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3)); setMsg(null); }} onBlur={() => { const n = Math.max(1, Math.min(365, Number(keepText) || 90)); setKeepText(String(n)); }} aria-label="Days to keep saved chats" /> days (1 to 365), then delete them</label>
+        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<SaveButton busy={busy} done={done} onClick={() => void save()} label="Save settings" /></div>
       </Card>
     </div>
   );
@@ -166,11 +201,13 @@ function AutoCard({ supabase, enabled, seconds }: { supabase: SupabaseClient; en
   const [secs, setSecs] = useState(seconds);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  async function save() {
+  const [done, flash] = useSaved();
+  async function save(nextOn: boolean = on) {
     setBusy(true); setMsg(null);
-    const { error } = await supabase.rpc('admin_ai_site_auto_set', { p_enabled: on, p_seconds: Math.max(20, Math.min(1800, Math.round(secs) || 90)) });
+    const { error } = await supabase.rpc('admin_ai_site_auto_set', { p_enabled: nextOn, p_seconds: Math.max(20, Math.min(1800, Math.round(secs) || 90)) });
     setBusy(false);
-    setMsg(error ? { ok: false, text: 'Could not save. Try again.' } : { ok: true, text: 'Saved.' });
+    if (error) { setMsg({ ok: false, text: 'Could not save. Try again.' }); return; }
+    flash();
   }
   const label = secs >= 120 ? `${Math.round(secs / 60)} minutes` : `${secs} seconds`;
   return (
@@ -178,13 +215,14 @@ function AutoCard({ supabase, enabled, seconds }: { supabase: SupabaseClient; en
       <div className="flex items-start gap-3">
         <span className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 grid place-items-center shrink-0" aria-hidden="true"><Clock className="w-4.5 h-4.5" /></span>
         <div className="flex-1 min-w-0"><p className="font-medium text-sm">If nobody answers, the assistant comes back</p><p className="text-xs text-slate-400">When a visitor is waiting for a person and nobody has replied, the assistant takes the chat again after the time below, and tells the visitor it will keep helping.</p></div>
-        <Switch on={on} onChange={() => { setOn(!on); setMsg(null); }} label="Automatic return to the assistant" />
+        <Switch on={on} onChange={() => { const n = !on; setOn(n); setMsg(null); void save(n); }} label="Automatic return to the assistant" />
       </div>
       <div className={`flex flex-wrap items-center gap-3 ${on ? '' : 'opacity-50 pointer-events-none'}`}>
         <label className="text-xs text-slate-400">Wait for <input type="number" min={20} max={1800} step={10} className="input inline-block w-24 mx-1 py-1" value={secs} onChange={(e) => { setSecs(Number(e.target.value) || 90); setMsg(null); }} /> seconds <span className="text-slate-500">({label})</span></label>
         <div className="flex gap-1.5">{[30, 60, 120, 300].map((n) => <button key={n} type="button" onClick={() => { setSecs(n); setMsg(null); }} className={`text-[11px] px-2.5 py-1 rounded-full ${secs === n ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{n >= 120 ? `${n / 60} min` : `${n}s`}</button>)}</div>
       </div>
-      <div className="flex items-center justify-end gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button type="button" onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save'}</button></div>
+      <div className="flex items-center justify-end gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<SaveButton busy={busy} done={done} onClick={() => void save()} label="Save" /></div>
+      <SavedToast show={done} text="Saved" />
     </Card>
   );
 }
@@ -273,6 +311,7 @@ function FaqCard({ supabase, initial }: { supabase: SupabaseClient; initial: { q
   const [rows, setRows] = useState<{ q: string; a: string }[]>(initial);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [done, flash] = useSaved();
   const set = (i: number, k: 'q' | 'a', v: string) => { setRows((r) => r.map((x, n) => (n === i ? { ...x, [k]: v } : x))); setMsg(null); };
   const add = (q = '') => { setRows((r) => (r.length >= 60 ? r : [...r, { q, a: '' }])); setMsg(null); };
   async function save() {
@@ -281,7 +320,7 @@ function FaqCard({ supabase, initial }: { supabase: SupabaseClient; initial: { q
     const { error } = await supabase.rpc('admin_ai_site_faqs_set', { p_faqs: clean });
     setBusy(false);
     if (error) { setMsg({ ok: false, text: 'Could not save. Check your connection and try again.' }); return; }
-    setRows(clean); setMsg({ ok: true, text: `Saved ${clean.length} ready answer${clean.length === 1 ? '' : 's'}. They are used within a minute.` });
+    setRows(clean); setMsg({ ok: true, text: `${clean.length} ready answer${clean.length === 1 ? '' : 's'} saved` }); flash();
   }
   return (
     <Card className="space-y-3">
@@ -304,7 +343,8 @@ function FaqCard({ supabase, initial }: { supabase: SupabaseClient; initial: { q
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
         <button type="button" onClick={() => add()} disabled={rows.length >= 60} className="btn-chip">Add a question</button>
-        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<button type="button" onClick={() => void save()} disabled={busy} className="btn-primary">{busy ? 'Saving…' : 'Save ready answers'}</button></div>
+        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<SaveButton busy={busy} done={done} onClick={() => void save()} label="Save ready answers" /></div>
+      <SavedToast show={done} text="Ready answers saved" />
       </div>
     </Card>
   );

@@ -259,3 +259,10 @@ button.rounded-full:hover:not(.btn-primary):not([class*="bg-field-"]):not([class
 [role="menuitem"]:hover { background-color: var(--hover-surface); }
 .btn-secondary:hover:not(:disabled), .btn-chip:hover:not(:disabled) { background: var(--hover-surface); border-color: var(--color-field-600); }
 a[class*="rounded"]:hover:not([class*="bg-field-"]):not(.btn-primary) { background-color: var(--hover-surface); }
+
+/* AI control: a tick that draws itself, and a small "Saved" pill that drops in */
+@keyframes aic-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes aic-drop { 0% { opacity: 0; transform: translate(-50%, -14px) scale(.9); } 15% { opacity: 1; transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -8px) scale(.96); } }
+.aic-tick { stroke-dasharray: 24; stroke-dashoffset: 24; animation: aic-draw .45s ease-out .1s forwards; }
+.aic-toast { animation: aic-drop 2.2s ease both; transform: translateX(-50%); }
+@media (prefers-reduced-motion: reduce) { .aic-tick { animation: none; stroke-dashoffset: 0; } .aic-toast { animation: none; } }
