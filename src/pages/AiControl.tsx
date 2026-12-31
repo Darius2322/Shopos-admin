@@ -145,6 +145,8 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
   const [failed, setFailed] = useState(false);
   const [done, flash] = useSaved();
   const [keepText, setKeepText] = useState('');
+  const [sub, setSub] = useState<'general' | 'visitor' | 'teach' | 'auto' | 'faq' | 'storage'>(() => { try { return (localStorage.getItem('shopos-aic-sub') as 'general') || 'general'; } catch { return 'general'; } });
+  const pickSub = (k: typeof sub) => { setSub(k); try { localStorage.setItem('shopos-aic-sub', k); } catch { /* ignore */ } };
   const fetchIt = useCallback(async () => { setFailed(false); const { data, error } = await supabase.from('site_ai_settings').select('*').eq('id', 1).maybeSingle(); if (error || !data) setFailed(true); else { setS(data as Settings); setKeepText(String((data as Settings).keep_days ?? 90)); } }, [supabase]);
   useEffect(() => { void fetchIt(); }, [fetchIt]);
   if (failed) return <Card className="py-8 text-center text-sm text-slate-400">Could not load the settings. <button onClick={() => void fetchIt()} className="underline text-ink ml-1">Try again</button></Card>;
@@ -163,34 +165,55 @@ function SettingsForm({ supabase }: { supabase: SupabaseClient }) {
   }
   /** A switch saves straight away, so you never have to remember to press Save. */
   const flip = (p: Partial<Settings>) => { const n = { ...s, ...p }; setS(n); setMsg(null); void save(n); };
+  const saveRow = (hint: string) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-3">
+      <p className="text-[11px] text-slate-500 flex-1 min-w-[160px]">{hint}</p>
+      <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<SaveButton busy={busy} done={done} onClick={() => void save()} label="Save" /></div>
+    </div>
+  );
+  const SUBS: [typeof sub, string][] = [['general', 'General'], ['visitor', 'What visitors read'], ['teach', 'Teach and guide'], ['auto', 'Auto-return'], ['faq', 'Ready answers'], ['storage', 'Saved chats']];
   return (
     <div className="space-y-3">
       <SavedToast show={done} text="Settings saved" />
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Assistant is on</p><p className="text-xs text-slate-400">Off: the chat bubble still opens but shows the resting message below and does not answer.</p></div><Switch on={s.enabled} label="Assistant is on" onChange={() => flip({ enabled: !s.enabled })} /></div>
-        <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><div><p className="text-sm font-medium">Allow talking to a person</p><p className="text-xs text-slate-400">Visitors can ask for the team, and the assistant offers it when it cannot help.</p></div><Switch on={s.handoff_enabled} label="Allow talking to a person" onChange={() => flip({ handoff_enabled: !s.handoff_enabled })} /></div>
-      </Card>
-      <Card className="space-y-3">
-        <p className="font-medium text-sm">What visitors read</p>
-        <label className="block text-xs text-slate-400">First message<textarea className="input mt-1 min-h-[64px]" maxLength={400} value={s.greeting} onChange={(e) => patch({ greeting: e.target.value })} /></label>
-        <label className="block text-xs text-slate-400">When the assistant is off<textarea className="input mt-1 min-h-[56px]" maxLength={300} value={s.paused_message} onChange={(e) => patch({ paused_message: e.target.value })} /></label>
-        <label className="block text-xs text-slate-400">When a chat is passed to the team<textarea className="input mt-1 min-h-[56px]" maxLength={300} value={s.handoff_message} onChange={(e) => patch({ handoff_message: e.target.value })} /></label>
-      </Card>
-      <Card className="space-y-3">
-        <p className="font-medium text-sm">Teach and guide it</p>
-        <p className="text-xs text-slate-400">Rules tell it how to behave. Information tells it facts about ShopOS. Tap an idea to add it, then edit it as you like.</p>
-        <div className="flex flex-wrap gap-1.5">{RULE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_rules: (s.extra_rules ? s.extra_rules.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_rules.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
-        <label className="block text-xs text-slate-400">Extra rules (how to behave, what never to say)<textarea className="input mt-1 min-h-[88px]" maxLength={2000} placeholder="e.g. Always mention the free trial when asked about price." value={s.extra_rules} onChange={(e) => patch({ extra_rules: e.target.value })} /></label>
-        <div className="flex flex-wrap gap-1.5">{KNOWLEDGE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_knowledge: (s.extra_knowledge ? s.extra_knowledge.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_knowledge.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
-        <label className="block text-xs text-slate-400">Extra information (offers, hours, new features)<textarea className="input mt-1 min-h-[110px]" maxLength={4000} placeholder="e.g. Our office is open Monday to Saturday, 8am to 6pm." value={s.extra_knowledge} onChange={(e) => patch({ extra_knowledge: e.target.value })} /></label>
-        <p className="text-[11px] text-slate-500">Prices, packages and contact details are read live from the platform, so you do not need to type those.</p>
-      </Card>
-      <AutoCard supabase={supabase} enabled={s.auto_resume_enabled ?? true} seconds={s.auto_resume_seconds ?? 90} />
-      <FaqCard supabase={supabase} initial={s.faqs ?? []} />
-      <Card className="flex flex-wrap items-center justify-between gap-3">
-        <label className="text-xs text-slate-400">Keep saved chats for <input type="text" inputMode="numeric" pattern="[0-9]*" className="input inline-block w-20 mx-1 py-1 text-center" value={keepText} onChange={(e) => { setKeepText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3)); setMsg(null); }} onBlur={() => { const n = Math.max(1, Math.min(365, Number(keepText) || 90)); setKeepText(String(n)); }} aria-label="Days to keep saved chats" /> days (1 to 365), then delete them</label>
-        <div className="flex items-center gap-3">{msg && <span className={`text-xs ${msg.ok ? 'text-emerald-300' : 'text-rose-300'}`} role="status">{msg.text}</span>}<SaveButton busy={busy} done={done} onClick={() => void save()} label="Save settings" /></div>
-      </Card>
+      <div className="flex gap-1 overflow-x-auto -mx-1 px-1 pb-1" role="tablist" aria-label="Assistant settings sections">
+        {SUBS.map(([k, l]) => <button key={k} role="tab" aria-selected={sub === k} onClick={() => pickSub(k)} className={`px-3 h-9 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${sub === k ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{l}</button>)}
+      </div>
+      {sub === 'general' && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-medium">Assistant is on</p><p className="text-xs text-slate-400">Off: the chat bubble still opens but shows the resting message and does not answer.</p></div><Switch on={s.enabled} label="Assistant is on" onChange={() => flip({ enabled: !s.enabled })} /></div>
+          <div className="flex items-center justify-between gap-3 border-t border-slate-800 pt-3"><div><p className="text-sm font-medium">Allow talking to a person</p><p className="text-xs text-slate-400">Visitors can ask for the team, and the assistant offers it when it cannot help.</p></div><Switch on={s.handoff_enabled} label="Allow talking to a person" onChange={() => flip({ handoff_enabled: !s.handoff_enabled })} /></div>
+          <p className="text-[11px] text-slate-500">These two switches save the moment you tap them.</p>
+        </Card>
+      )}
+      {sub === 'visitor' && (
+        <Card className="space-y-3">
+          <p className="font-medium text-sm">What visitors read</p>
+          <label className="block text-xs text-slate-400">First message<textarea className="input mt-1 min-h-[64px]" maxLength={400} value={s.greeting} onChange={(e) => patch({ greeting: e.target.value })} /></label>
+          <label className="block text-xs text-slate-400">When the assistant is off<textarea className="input mt-1 min-h-[56px]" maxLength={300} value={s.paused_message} onChange={(e) => patch({ paused_message: e.target.value })} /></label>
+          <label className="block text-xs text-slate-400">When a chat is passed to the team<textarea className="input mt-1 min-h-[56px]" maxLength={300} value={s.handoff_message} onChange={(e) => patch({ handoff_message: e.target.value })} /></label>
+          {saveRow('Changes show on the website as soon as you press Save.')}
+        </Card>
+      )}
+      {sub === 'teach' && (
+        <Card className="space-y-3">
+          <p className="font-medium text-sm">Teach and guide it</p>
+          <p className="text-xs text-slate-400">Rules tell it how to behave. Information tells it facts about ShopOS. Tap an idea to add it, then edit it as you like.</p>
+          <div className="flex flex-wrap gap-1.5">{RULE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_rules: (s.extra_rules ? s.extra_rules.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_rules.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
+          <label className="block text-xs text-slate-400">Extra rules (how to behave, what never to say)<textarea className="input mt-1 min-h-[88px]" maxLength={2000} placeholder="e.g. Always mention the free trial when asked about price." value={s.extra_rules} onChange={(e) => patch({ extra_rules: e.target.value })} /></label>
+          <div className="flex flex-wrap gap-1.5">{KNOWLEDGE_IDEAS.map((r) => <button key={r} type="button" onClick={() => patch({ extra_knowledge: (s.extra_knowledge ? s.extra_knowledge.trimEnd() + '\n' : '') + '- ' + r })} disabled={s.extra_knowledge.includes(r)} className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 disabled:opacity-40 text-left">+ {r}</button>)}</div>
+          <label className="block text-xs text-slate-400">Extra information (offers, hours, new features)<textarea className="input mt-1 min-h-[110px]" maxLength={4000} placeholder="e.g. Our office is open Monday to Saturday, 8am to 6pm." value={s.extra_knowledge} onChange={(e) => patch({ extra_knowledge: e.target.value })} /></label>
+          {saveRow('Prices, packages and contact details are read live from the platform, so you do not need to type those.')}
+        </Card>
+      )}
+      {sub === 'auto' && <AutoCard supabase={supabase} enabled={s.auto_resume_enabled ?? true} seconds={s.auto_resume_seconds ?? 90} />}
+      {sub === 'faq' && <FaqCard supabase={supabase} initial={s.faqs ?? []} />}
+      {sub === 'storage' && (
+        <Card className="space-y-3">
+          <p className="font-medium text-sm">Saved chats</p>
+          <label className="block text-xs text-slate-400">Keep saved chats for <input type="text" inputMode="numeric" pattern="[0-9]*" className="input inline-block w-20 mx-1 py-1 text-center" value={keepText} onChange={(e) => { setKeepText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3)); setMsg(null); }} onBlur={() => { const n = Math.max(1, Math.min(365, Number(keepText) || 90)); setKeepText(String(n)); }} aria-label="Days to keep saved chats" /> days (1 to 365), then delete them</label>
+          {saveRow('Chats older than this are removed automatically.')}
+        </Card>
+      )}
     </div>
   );
 }

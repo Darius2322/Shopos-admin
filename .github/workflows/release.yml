@@ -1,0 +1,23 @@
+# Version control by tag: push a tag like v1.0.7 and GitHub makes a Release with notes
+# built from every commit since the last tag. Nothing is built or deployed here.
+name: Release notes
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          flags=""
+          case "$TAG" in *-*) flags="--prerelease" ;; esac
+          gh release view "$TAG" >/dev/null 2>&1 && { echo "Release $TAG already exists"; exit 0; }
+          gh release create "$TAG" --title "$TAG" --generate-notes $flags

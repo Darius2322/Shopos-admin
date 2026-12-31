@@ -67,7 +67,7 @@ export default function Assistant() {
             </div>
           </div>
         ))}
-        {busy && <div className="flex justify-start"><div className="bg-slate-800 rounded-2xl px-3.5 py-2"><Loader2 className="w-4 h-4 animate-spin text-slate-400" /></div></div>}
+        {busy && <div className="flex items-center gap-1.5 px-1 text-xs text-slate-400" role="status" aria-label="Thinking"><Loader2 className="w-3.5 h-3.5 animate-spin text-field-600" aria-hidden="true" /><span className="animate-pulse">Thinking</span></div>}
       </div>
       <form className="flex gap-2 mt-3" onSubmit={(e) => { e.preventDefault(); void send(q); }}>
         <input className="input flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask or tell me what to do" maxLength={800} />

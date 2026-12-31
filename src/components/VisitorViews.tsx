@@ -275,6 +275,19 @@ function Network({ supabase, days, onIp }: { supabase: SupabaseClient; days: num
   );
 }
 
+
+/** Groups a bot's name into a kind, so the page can say what sort of traffic it is. */
+const BOT_KINDS: { id: string; label: string; test: RegExp; tone: string; note: string }[] = [
+  { id: 'probe', label: 'Break-in probes', test: /probe|scan|exploit|attack|hack/i, tone: 'bg-rose-500', note: 'Looking for weak spots such as admin or config files' },
+  { id: 'search', label: 'Search engines', test: /google|bing|duck|yandex|baidu|yahoo|sogou|apple|seznam|naver|petal/i, tone: 'bg-emerald-500', note: 'Help people find ShopOS in search' },
+  { id: 'ai', label: 'AI assistants', test: /gpt|openai|claude|anthropic|perplexity|gemini|bard|cohere|mistral|meta-external|bytespider|ccbot|amazonbot/i, tone: 'bg-violet-500', note: 'AI tools reading the site' },
+  { id: 'preview', label: 'Link previews', test: /whatsapp|facebook|meta|twitter|telegram|linkedin|slack|discord|skype|pinterest|preview/i, tone: 'bg-sky-500', note: 'Shows a card when someone shares a link' },
+  { id: 'uptime', label: 'Uptime checkers', test: /uptime|pingdom|monitor|status|vercel|check|lighthouse|pagespeed|gtmetrix/i, tone: 'bg-amber-400', note: 'Checking that the site is up' },
+  { id: 'seo', label: 'SEO tools', test: /ahrefs|semrush|moz|majestic|screaming|seo|dotbot|mj12/i, tone: 'bg-pink-400', note: 'Marketing tools measuring the site' },
+  { id: 'script', label: 'Scripts and libraries', test: /curl|wget|python|java|go-http|node|axios|okhttp|libwww|scrapy|httpclient|script|headless|bot/i, tone: 'bg-slate-400', note: 'Automated tools of unknown purpose' },
+];
+const botKind = (name: string) => BOT_KINDS.find((k) => k.test.test(name)) ?? { id: 'other', label: 'Other bots', tone: 'bg-slate-500', note: 'Not recognised' };
+
 function Bots({ supabase, days, onIp }: { supabase: SupabaseClient; days: number; onIp: (ip: string) => void }) {
   const [sum, setSum] = useState<BotRow[] | null>(null); const [rec, setRec] = useState<Recent[] | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -291,11 +304,41 @@ function Bots({ supabase, days, onIp }: { supabase: SupabaseClient; days: number
       {sum && (
         <>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2"><Tile label="Bot requests" value={fmt(total)} /><Tile label="Different bots" value={fmt(sum.length)} /><Tile label="Break-in probes" value={fmt(sum.filter((s) => s.bot_name === 'Probe').reduce((a, r) => a + n(r.hits), 0))} /><Tile label="Distinct IPs" value={fmt(sum.reduce((a, r) => a + n(r.ips), 0))} /></div>
+          {(() => {
+            const kinds = new Map<string, { label: string; tone: string; note: string; hits: number; bots: number }>();
+            for (const r of sum) { const k = botKind(r.bot_name); const cur = kinds.get(k.id) ?? { label: k.label, tone: k.tone, note: k.note, hits: 0, bots: 0 }; cur.hits += n(r.hits); cur.bots += 1; kinds.set(k.id, cur); }
+            const list = [...kinds.values()].sort((a, b) => b.hits - a.hits);
+            const probes = list.find((k) => k.label === 'Break-in probes')?.hits ?? 0;
+            const top = [...sum].sort((a, b) => n(b.hits) - n(a.hits))[0];
+            const pages = new Map<string, number>(); for (const r of sum) pages.set(r.top_path, (pages.get(r.top_path) ?? 0) + n(r.hits));
+            const topPage = [...pages.entries()].sort((a, b) => b[1] - a[1])[0];
+            return (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <Tile label="Busiest bot" value={top ? top.bot_name : '–'} />
+                  <Tile label="Probes share" value={total ? `${Math.round((probes / total) * 100)}%` : '0%'} />
+                  <Tile label="Requests per day" value={fmt(Math.round(total / Math.max(1, days)))} />
+                  <Tile label="Most asked page" value={topPage ? topPage[0] : '–'} />
+                </div>
+                <Card>
+                  <div className="text-sm font-medium mb-2">What kind of traffic</div>
+                  {list.length === 0 ? <p className="text-xs text-slate-500">Nothing recorded in this period yet.</p> : (
+                    <ul className="space-y-2.5">{list.map((k) => (
+                      <li key={k.label}>
+                        <div className="flex items-center justify-between gap-2 text-xs"><span className="flex items-center gap-2"><span className={`w-2.5 h-2.5 rounded-full ${k.tone}`} />{k.label} <span className="text-slate-500">({k.bots} {k.bots === 1 ? 'bot' : 'bots'})</span></span><span className="tabular-nums">{fmt(k.hits)} · {total ? Math.round((k.hits / total) * 100) : 0}%</span></div>
+                        <div className="h-1.5 rounded-full bg-slate-800 mt-1 overflow-hidden"><div className={`h-full ${k.tone}`} style={{ width: `${total ? Math.max(2, (k.hits / total) * 100) : 0}%` }} /></div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">{k.note}</p>
+                      </li>))}</ul>
+                  )}
+                </Card>
+              </>
+            );
+          })()}
           <Card>
             <div className="text-sm font-medium mb-2">Who is knocking</div>
             {sum.length === 0 ? <p className="text-xs text-slate-500">No bot requests recorded in this period yet.</p> : (
-              <div className="overflow-x-auto"><table className="w-full text-xs min-w-[560px]"><thead><tr className="text-slate-500 text-left"><Th>Bot</Th><Th>Requests</Th><Th>IPs</Th><Th>Countries</Th><Th>Most asked page</Th><Th>First seen</Th><Th>Last seen</Th></tr></thead>
-                <tbody>{sum.map((r) => (<tr key={r.bot_name} className="border-t border-slate-800"><Td><span className={r.bot_name === 'Probe' ? 'text-rust-500' : ''}>{r.bot_name}</span></Td><Td>{fmt(r.hits)}</Td><Td>{fmt(r.ips)}</Td><Td>{fmt(r.countries)}</Td><Td mono dim>{r.top_path}</Td><Td dim>{when(r.first_seen)}</Td><Td dim>{ago(r.last_seen)}</Td></tr>))}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full text-xs min-w-[640px]"><thead><tr className="text-slate-500 text-left"><Th>Bot</Th><Th>Kind</Th><Th>Requests</Th><Th>IPs</Th><Th>Countries</Th><Th>Most asked page</Th><Th>First seen</Th><Th>Last seen</Th></tr></thead>
+                <tbody>{sum.map((r) => (<tr key={r.bot_name} className="border-t border-slate-800"><Td><span className={r.bot_name === 'Probe' ? 'text-rust-500' : ''}>{r.bot_name}</span></Td><Td dim>{botKind(r.bot_name).label}</Td><Td>{fmt(r.hits)}</Td><Td>{fmt(r.ips)}</Td><Td>{fmt(r.countries)}</Td><Td mono dim>{r.top_path}</Td><Td dim>{when(r.first_seen)}</Td><Td dim>{ago(r.last_seen)}</Td></tr>))}</tbody></table></div>
             )}
           </Card>
           <Card>
@@ -305,7 +348,7 @@ function Bots({ supabase, days, onIp }: { supabase: SupabaseClient; days: number
                 <tbody>{rec.map((r, i) => (<tr key={i} onClick={() => r.ip && onIp(r.ip)} className="border-t border-slate-800 cursor-pointer hover:bg-slate-800/40"><Td dim>{ago(r.created_at)}</Td><Td>{r.bot_name ?? 'Bot'}</Td><Td mono>{r.path}</Td><Td>{where(r.city, r.country)}</Td><Td mono dim>{r.ip ?? '–'}</Td><td className="px-1.5 py-1.5 text-slate-500 max-w-[220px] truncate" title={r.user_agent ?? ''}>{r.user_agent ?? '–'}</td></tr>))}</tbody></table></div>
             )}
           </Card>
-          <Lists supabase={supabase} days={days} bots items={[{ dim: 'country', title: 'Bot countries', render: cc }, { dim: 'path', title: 'Pages bots ask for' }, { dim: 'bot_name', title: 'Bots' }, { dim: 'ip', title: 'Busiest bot IPs' }]} />
+          <Lists supabase={supabase} days={days} bots items={[{ dim: 'country', title: 'Bot countries', render: cc }, { dim: 'path', title: 'Pages bots ask for' }, { dim: 'bot_name', title: 'Bots' }, { dim: 'ip', title: 'Busiest bot IPs' }, { dim: 'user_agent', title: 'Top identities (user agent)' }, { dim: 'hour', title: 'Busiest hours' }, { dim: 'weekday', title: 'Busiest days of the week' }, { dim: 'city', title: 'Bot cities' }, { dim: 'region', title: 'Bot regions' }, { dim: 'referrer', title: 'Referrers claimed' }, { dim: 'lang', title: 'Languages claimed' }]} />
         </>
       )}
     </div>
