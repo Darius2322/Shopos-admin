@@ -47,6 +47,7 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
   const [edit, setEdit] = useState<Row | null>(null);
   const [filling, setFilling] = useState<string | null>(null);
   const [tab, setTab] = useState<'overview' | 'next' | 'history'>('overview');
+  const [gh, setGh] = useState<{ busy: boolean; text: string; bad: boolean }>({ busy: false, text: '', bad: false });
 
   const load = useCallback(async () => {
     setBusy(true); setErr('');
@@ -67,6 +68,19 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info, autoDone]);
 
+  /** Makes sure every version has its GitHub Release, so GitHub and the apps show the same numbers. */
+  async function syncGithub(quiet = false) {
+    if (!quiet) setGh({ busy: true, text: '', bad: false });
+    const { data, error } = await supabase.functions.invoke('release-versions', { body: { action: 'sync' } });
+    const d = (data ?? {}) as { ok?: boolean; made?: number; existed?: number; errors?: string[]; more?: boolean; error?: string };
+    if (error || !d.ok) { if (!quiet) setGh({ busy: false, bad: true, text: d.error === 'token_missing' ? 'The GitHub key is not set on the server.' : 'Could not reach GitHub. Try again.' }); return; }
+    if (d.errors && d.errors.length) { if (!quiet) setGh({ busy: false, bad: true, text: d.errors[0].includes('token_cannot_write') ? 'The GitHub key cannot create releases. Give it Contents: write access.' : `Some versions could not be added: ${d.errors[0]}` }); return; }
+    if (quiet && !d.made) return;
+    setGh({ busy: false, bad: false, text: d.made ? `Added ${d.made} release${d.made === 1 ? '' : 's'} to GitHub${d.more ? '. Press again for the rest' : ''}.` : 'GitHub already has every version.' });
+  }
+  const [synced, setSynced] = useState(false);
+  useEffect(() => { if (info && !synced) { setSynced(true); void syncGithub(true); } // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info, synced]);
   async function fill(id: string) {
     setFilling(id);
     await supabase.functions.invoke('release-versions', { body: { action: 'fill', id } });
@@ -85,9 +99,13 @@ export default function Versions({ supabase }: { supabase: SupabaseClient }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-400 max-w-xl">Every release to production gets the next number by itself. Staging shows the number it will get when you release it.</p>
-        <button onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-ink min-h-[36px] px-2"><RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />Refresh</button>
+        <p className="text-xs text-slate-400 max-w-xl">Every release to production gets the next number by itself, and the same number appears on GitHub Releases. Staging shows the number it will get when you release it.</p>
+        <div className="flex items-center gap-1">
+          <button onClick={() => void syncGithub()} disabled={gh.busy} className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-ink min-h-[36px] px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-60"><ArrowUpCircle className={`w-3.5 h-3.5 ${gh.busy ? 'animate-pulse' : ''}`} />{gh.busy ? 'Syncing…' : 'Sync to GitHub'}</button>
+          <button onClick={() => void load()} disabled={busy} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-ink min-h-[36px] px-2"><RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />Refresh</button>
+        </div>
       </div>
+      {gh.text && <p role="status" className={`text-xs ${gh.bad ? 'text-rose-300' : 'text-emerald-300'}`}>{gh.text} <a href="https://github.com/Darius2322/shopos-app/releases" target="_blank" rel="noopener noreferrer" className="underline">Open GitHub releases</a></p>}
       <ErrorText>{err}</ErrorText>
 
       <div role="tablist" aria-label="Versions" className="flex gap-1 border-b border-slate-700/60 overflow-x-auto">
